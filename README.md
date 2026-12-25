@@ -1,0 +1,84 @@
+# Kamu İlan Takip (Telegram + GitHub Actions)
+
+Bu proje, belirlediğiniz kriterlere uyan **kamu personeli ilanlarını** günlük olarak tarar ve **sadece yeni** ilanları Telegram üzerinden bildirir.
+
+Planınıza göre varsayılan kurulum:
+- Çalışma: **GitHub Actions** (PC açık olmak zorunda değil)
+- Saat: **11:00 TRT** (workflow: `08:00 UTC`)
+- Bildirim: **Telegram bot**
+- Sadece yeni ilanlar: **Evet** (`state.json` ile takip)
+- KPSS kuralı: **Sadece P94** ilanları, min P94 şartı **<= 62.17696** olanlar bildirilir
+
+## Takip edilen kaynaklar
+- https://kariyerkapisi.cbiko.gov.tr
+- https://www.ilan.gov.tr
+- https://kamuilan.gov.tr
+- https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx
+- https://www.resmigazete.gov.tr
+- https://yerelyonetimler.csb.gov.tr
+
+> Not: Bazı kaynakların sayfa yapısı dinamik/değişken olabilir. Tarayıcı erişemediğinde veya yapı değiştiğinde kaynak raporda "erişilemedi/ayrıştırılamadı" olarak görünür; diğer kaynaklar taranmaya devam eder.
+
+## Filtreler (varsayılan)
+`config.json` içinde tanımlıdır:
+- Şehirler: Konya, Ankara, Karaman, Eskişehir, Isparta, Kırıkkale, Kırşehir, Aksaray, Niğde, Antalya, İzmir, Afyon, Kayseri, Burdur
+- Anahtar kelimeler: makine teknolojileri, endüstriyel kalıp, usta, teknisyen, şoför, destek personeli, memur, sözleşmeli personel (vb.)
+- KPSS: sadece P94, `max_min_score = 62.17696`
+
+Kriterleri değiştirmek için `config.json` dosyasını düzenleyin.
+
+## 1) Telegram bot hazırlığı
+1. Telegram'da **@BotFather** ile konuşun.
+2. `/newbot` komutunu çalıştırın, bot adı ve kullanıcı adını verin.
+3. BotFather'ın verdiği token'ı alın (`TELEGRAM_BOT_TOKEN`).
+4. Botunuza bir mesaj gönderin (grupsa bota grupta mesaj gönderin).
+5. Tarayıcıda açın: `https://api.telegram.org/bot<TOKEN>/getUpdates`
+6. JSON içindeki `chat.id` değerini alın (`TELEGRAM_CHAT_ID`).
+
+**Güvenlik:** Token'ı koda yazmayın. GitHub Secrets kullanın.
+
+## 2) GitHub repo kurulumu
+1. Bu klasörü bir GitHub reposuna yükleyin.
+2. GitHub repo ayarlarına gidin: **Settings > Secrets and variables > Actions**
+3. Şu iki secret'ı ekleyin:
+   - `TELEGRAM_BOT_TOKEN`
+   - `TELEGRAM_CHAT_ID`
+4. Repo'da **Actions** sekmesini açın ve workflow'un etkin olduğundan emin olun.
+
+## 3) Manuel test (önerilir)
+GitHub Actions > **Kamu Ilan Takip (Gunluk)** workflow > **Run workflow**:
+- `dry_run = true` seçerseniz Telegram'a mesaj göndermez, sadece log üretir.
+- `dry_run = false` ile gerçek Telegram mesajı gönderir.
+
+> İlk gerçek çalıştırmada uygun ilanlar "yeni" sayılabilir ve bildirim gelebilir.
+
+## Yerelde test (isteğe bağlı)
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:TELEGRAM_BOT_TOKEN="..."
+$env:TELEGRAM_CHAT_ID="..."
+$env:DRY_RUN="1"   # mesaj gondermeden test
+python main.py
+```
+
+`DRY_RUN=1` kaldırılırsa Telegram'a gerçek mesaj gönderilir.
+
+## Nasıl çalışır?
+- `main.py` kaynaklardan ilanları toplar.
+- `config.json` filtrelerini uygular (şehir, anahtar kelime, P94 + puan kuralı).
+- `state.json` içindeki daha önce görülen ilan ID'leriyle karşılaştırır.
+- Yalnızca yeni ilanları Telegram'a gönderir.
+- Workflow, `state.json` değiştiyse repoya geri commit eder (tekrar bildirimleri önlemek için).
+
+## Önemli notlar
+- "Puanınızın yettiği ilanlar" kuralı: min P94 şartı **62.17696'dan büyükse** ilan bildirilmez.
+- İlan metninde P94/min puan açık yazmıyorsa kaynak ayrıştırması bunu kaçırabilir; bu nedenle kaynak bazlı doğruluk zamanla iyileştirilebilir.
+- `state.json` dosyasını silerseniz sistem eski ilanları yeniden "yeni" sayabilir.
+
+## Zamanlama
+- Workflow cron: `0 8 * * *` (UTC) = **11:00 TRT**
+- Yaz/kış saati uygulamalarında UTC sabit kaldığı için Türkiye saatinde kayma yaşanabilir. Gerekirse cron UTC değerini güncelleyin.

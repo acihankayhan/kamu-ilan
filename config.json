@@ -1,0 +1,95 @@
+{
+  "schedule": {
+    "timezone": "Europe/Istanbul",
+    "time": "11:00"
+  },
+  "notification": {
+    "provider": "telegram",
+    "only_new": true
+  },
+  "filters": {
+    "cities": [
+      "Konya",
+      "Ankara",
+      "Karaman",
+      "Eskişehir",
+      "Isparta",
+      "Kırıkkale",
+      "Kırşehir",
+      "Aksaray",
+      "Niğde",
+      "Antalya",
+      "İzmir",
+      "Afyon",
+      "Kayseri",
+      "Burdur"
+    ],
+    "keywords": [
+      "makine teknolojileri",
+      "endüstriyel kalıp",
+      "endustriyel kalip",
+      "usta",
+      "teknisyen",
+      "şoför",
+      "sofor",
+      "destek personeli",
+      "destek personel",
+      "memur",
+      "sözleşmeli personel",
+      "sozlesmeli personel",
+      "makine"
+    ],
+    "education_keywords": [
+      "lise",
+      "ortaöğretim",
+      "ortaogretim",
+      "mesleki ve teknik",
+      "makine teknolojisi",
+      "endüstriyel kalıp",
+      "endustriyel kalip"
+    ],
+    "kpss": {
+      "only_p94": true,
+      "max_min_score": 62.17696,
+      "user_score": 62.17696
+    },
+    "employment_types": [
+      "kadrolu",
+      "sözleşmeli",
+      "sozlesmeli",
+      "fark etmez"
+    ]
+  },
+  "sources": [
+    {
+      "name": "kariyerkapisi",
+      "enabled": true,
+      "url": "https://kariyerkapisi.cbiko.gov.tr"
+    },
+    {
+      "name": "ilan.gov.tr",
+      "enabled": true,
+      "url": "https://www.ilan.gov.tr"
+    },
+    {
+      "name": "kamuilan.gov.tr",
+      "enabled": true,
+      "url": "https://kamuilan.gov.tr"
+    },
+    {
+      "name": "iskur.gov.tr",
+      "enabled": true,
+      "url": "https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx"
+    },
+    {
+      "name": "resmigazete.gov.tr",
+      "enabled": true,
+      "url": "https://www.resmigazete.gov.tr"
+    },
+    {
+      "name": "yerelyonetimler.csb.gov.tr",
+      "enabled": true,
+      "url": "https://yerelyonetimler.csb.gov.tr"
+    }
+  ]
+}
