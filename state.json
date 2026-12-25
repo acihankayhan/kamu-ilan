@@ -1,9 +1,9 @@
 {
   "seen_ids": [],
-  "last_run": "2026-12-25T22:55:06Z",
+  "last_run": "2026-12-25T22:59:46Z",
   "last_sent_count": 0,
   "last_stats": {
-    "run_at": "2026-12-25T22:55:06Z",
+    "run_at": "2026-12-25T22:59:46Z",
     "total_found": 9,
     "matched": 0,
     "new": 0,
