@@ -1,9 +1,9 @@
 {
   "seen_ids": [],
-  "last_run": "2026-12-26T13:11:34Z",
+  "last_run": "2026-12-26T13:20:53Z",
   "last_sent_count": 0,
   "last_stats": {
-    "run_at": "2026-12-26T13:11:34Z",
+    "run_at": "2026-12-26T13:20:53Z",
     "total_found": 9,
     "matched": 0,
     "new": 0,
@@ -18,7 +18,7 @@
     }
   },
   "last_errors": [
-    "[kariyerkapisi] Kariyer Kapısı API erişim hatası: ConnectTimeout: HTTPSConnectionPool(host='api.kariyerkapisi.gov.tr', port=443): Max retries exceeded with url: /api/ilan/GetIseAlimPage (Caused by ConnectTimeoutError(<HTTPSConnection(host='api.kariyerkapisi.gov.tr', port=443) at 0x7f333c877650>, 'Connection to api.kariyerkapisi.gov.tr timed out. (connect timeout=15)'))",
+    "[kariyerkapisi] Kariyer Kapısı API erişim hatası: ConnectTimeout: HTTPSConnectionPool(host='api.kariyerkapisi.gov.tr', port=443): Max retries exceeded with url: /api/ilan/GetIseAlimPage (Caused by ConnectTimeoutError(<HTTPSConnection(host='api.kariyerkapisi.gov.tr', port=443) at 0x7ff27e3878d0>, 'Connection to api.kariyerkapisi.gov.tr timed out. (connect timeout=15)'))",
     "[ilan.gov.tr] ilan.gov.tr: içerik JavaScript ile yükleniyor; statik taramada ilan ayrıştırılamadı (SPA).",
     "[kamuilan.sbb.gov.tr] kamuilan.sbb.gov.tr HTTP 403: ana sayfa",
     "[yerelyonetimler.csb.gov.tr] yerelyonetimler.csb.gov.tr erişim hatası (https://yerelyonetimler.csb.gov.tr/duyurular): ConnectTimeout",
