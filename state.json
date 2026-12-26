@@ -1,5 +1,24 @@
 {
   "seen_ids": [],
-  "last_run": null,
-  "last_sent_count": 0
+  "last_run": "2026-12-26T06:12:58Z",
+  "last_sent_count": 0,
+  "last_stats": {
+    "run_at": "2026-12-26T06:12:58Z",
+    "total_found": 9,
+    "matched": 0,
+    "new": 0,
+    "deferred": 0,
+    "per_source": {
+      "kariyerkapisi": 0,
+      "ilan.gov.tr": 0,
+      "iskur.gov.tr": 5,
+      "resmigazete.gov.tr": 4,
+      "yerelyonetimler.csb.gov.tr": 0
+    }
+  },
+  "last_errors": [
+    "[kariyerkapisi] Kariyer Kapısı API erişim hatası: ConnectTimeout: HTTPSConnectionPool(host='api.kariyerkapisi.gov.tr', port=443): Max retries exceeded with url: /api/ilan/GetIseAlimPage (Caused by ConnectTimeoutError(<HTTPSConnection(host='api.kariyerkapisi.gov.tr', port=443) at 0x7f495bfff010>, 'Connection to api.kariyerkapisi.gov.tr timed out. (connect timeout=15)'))",
+    "[yerelyonetimler.csb.gov.tr] yerelyonetimler.csb.gov.tr erişim hatası (https://yerelyonetimler.csb.gov.tr/duyurular): ConnectTimeout",
+    "[yerelyonetimler.csb.gov.tr] yerelyonetimler.csb.gov.tr erişim hatası (https://yerelyonetimler.csb.gov.tr/): ConnectTimeout"
+  ]
 }
