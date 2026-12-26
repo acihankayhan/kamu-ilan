@@ -6,6 +6,7 @@ from typing import Any
 import requests
 
 from sources.common import request_with_retry
+from sources.details import build_card
 
 
 TELEGRAM_API = "https://api.telegram.org"
@@ -15,9 +16,9 @@ def _get_credentials() -> tuple[str, str]:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN eksik (ortam değişkeni / GitHub Secret).")
+        raise RuntimeError("TELEGRAM_BOT_TOKEN eksik (ortam deÄŸiÅŸkeni / GitHub Secret).")
     if not chat_id:
-        raise RuntimeError("TELEGRAM_CHAT_ID eksik (ortam değişkeni / GitHub Secret).")
+        raise RuntimeError("TELEGRAM_CHAT_ID eksik (ortam deÄŸiÅŸkeni / GitHub Secret).")
     return token, chat_id
 
 
@@ -61,62 +62,63 @@ def send_message(text: str, disable_preview: bool = True) -> list[dict[str, Any]
             },
         )
         if not resp.ok:
-            raise RuntimeError(f"Telegram API hatası: HTTP {resp.status_code} - {resp.text[:300]}")
+            raise RuntimeError(f"Telegram API hatasÄ±: HTTP {resp.status_code} - {resp.text[:300]}")
         data = resp.json()
         if not data.get("ok"):
-            raise RuntimeError(f"Telegram API hatası: {data}")
+            raise RuntimeError(f"Telegram API hatasÄ±: {data}")
         results.append(data)
     return results
 
 
-def format_posting(p: dict[str, Any], index: int) -> str:
-    title = p.get("title") or "(başlıksız)"
-    org = p.get("organization") or "-"
-    city = p.get("city") or "-"
-    emp = p.get("employment_type") or "-"
-    kpss = p.get("kpss_type") or "P94"
-    min_score = p.get("min_score")
-    score_txt = f"{min_score}" if min_score is not None else "belirtilmemiş"
-    deadline = p.get("deadline") or "-"
-    url = p.get("url") or "-"
-    source = p.get("source") or "-"
-    lines = [
-        f"{index}. {title}",
-        f"   Kurum: {org}",
-        f"   Şehir: {city} | Tür: {emp}",
-        f"   KPSS: {kpss} | Min puan: {score_txt}",
-        f"   Son başvuru: {deadline}",
-        f"   Kaynak: {source}",
-        f"   Link: {url}",
-    ]
-    summary = p.get("summary") or []
-    if summary:
-        lines.append("   Detay özeti (özel şartlar):")
-        for item in summary[:8]:
-            lines.append(f"    • {item}")
+def format_card(p: dict[str, Any], index: int = 1, cities: list[str] | None = None) -> str:
+    """Ä°lan baÅŸÄ±na kÄ±sa, sade Telegram kartÄ±."""
+    c = build_card(p, cities)
+    lines = [f"ğŸ“Œ Yeni Ä°lan #{index}" if index else "ğŸ“Œ Yeni Ä°lan", ""]
+    lines.append(f"ğŸ› Kurum: {c['kurum']}")
+    lines.append(f"ğŸ‘¥ AlÄ±m: {c['adet']}")
+    lines.append(f"ğŸ“„ TÃ¼r: {c['tur']}")
+    lines.append(f"ğŸ›  Meslek / Hizmet: {c['meslek']}")
+    lines.append(f"ğŸ“ Åehir: {c['sehir']}")
+    if c["sartlar"]:
+        lines.append("âœ… Ã–zel ÅŸartlar: " + " â€¢ ".join(c["sartlar"][:3]))
+    if c["kpss"]:
+        lines.append(f"ğŸ“ {c['kpss']}")
+    if c["son_basvuru"]:
+        lines.append(f"ğŸ“… Son baÅŸvuru: {c['son_basvuru']}")
+    if c["link"]:
+        lines.append("")
+        lines.append(f"ğŸ”— BaÅŸvuru / Detay: {c['link']}")
     return "\n".join(lines)
+
+
+def build_card_messages(
+    new_posts: list[dict[str, Any]],
+    errors: list[str],
+    stats: dict[str, Any],
+    cities: list[str] | None = None,
+) -> list[str]:
+    """Her ilan iÃ§in ayrÄ± kÄ±sa mesaj Ã¼retir."""
+    messages: list[str] = []
+    if new_posts:
+        if len(new_posts) > 1:
+            messages.append(f"ğŸ”” {len(new_posts)} yeni kamu ilanÄ±")
+        for i, p in enumerate(new_posts, start=1):
+            messages.append(format_card(p, i, cities))
+        if stats.get("deferred"):
+            messages.append(f"â„¹ï¸ {stats['deferred']} ilan sonraki Ã§alÄ±ÅŸtÄ±rmaya bÄ±rakÄ±ldÄ±.")
+    else:
+        messages.append("BugÃ¼n kriterlere uyan yeni ilan yok.")
+
+    if errors:
+        messages.append("âš ï¸ BazÄ± kaynaklara ÅŸu an ulaÅŸÄ±lamadÄ±. Detay: Actions logu.")
+    return messages
+
+
+def format_posting(p: dict[str, Any], index: int) -> str:
+    """Eski tek metin biÃ§imi (uyumluluk iÃ§in)."""
+    return format_card(p, index)
 
 
 def build_summary_message(new_posts: list[dict[str, Any]], errors: list[str], stats: dict[str, Any]) -> str:
-    header = (
-        "Kamu ilan taraması (P94, yeni ilanlar)\n"
-        f"Tarih (UTC): {stats.get('run_at','-')}\n"
-        f"Toplam bulunan: {stats.get('total_found',0)} | Filtreye uyan: {stats.get('matched',0)} | Yeni: {len(new_posts)}\n"
-        + (f"({stats.get('deferred',0)} ilan sonraki çalıştırmaya bırakıldı)\n" if stats.get('deferred') else "")
-    )
-    lines = [header]
-    if new_posts:
-        lines.append("Uygun yeni ilanlar:")
-        for i, p in enumerate(new_posts, start=1):
-            lines.append(format_posting(p, i))
-    else:
-        lines.append("Bugün kriterlere uyan yeni ilan yok.")
-
-    if errors:
-        lines.append("")
-        lines.append("Kaynak notları/hatalar:")
-        for e in errors[:10]:
-            lines.append(f"- {e[:300]}")
-        if len(errors) > 10:
-            lines.append(f"- (+{len(errors)-10} hata daha)")
-    return "\n".join(lines)
+    """Eski arayÃ¼z (uyumluluk iÃ§in)."""
+    return "\n\n".join(build_card_messages(new_posts, errors, stats))
