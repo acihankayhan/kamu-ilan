@@ -77,7 +77,7 @@ def is_p94_only_match(post: JobPosting, max_min_score: float) -> tuple[bool, str
 
     # Strict rule: only P94
     if kpss_type != "P94":
-        return False, "P94 dışı/tespit edilemedi"
+        return False, "P94 dÄ±ÅŸÄ±/tespit edilemedi"
 
     # If score exists, enforce threshold
     if min_score is not None and min_score > max_min_score:
@@ -108,14 +108,14 @@ def matches_filters(post: JobPosting, config: dict[str, Any]) -> tuple[bool, str
         if not city:
             # try direct contains any city
             if not contains_any(blob, cities):
-                return False, "şehir eşleşmedi"
+                return False, "ÅŸehir eÅŸleÅŸmedi"
         else:
             # normalize ok
             pass
 
     # Keyword filter
     if keywords and not contains_any(blob, keywords):
-        return False, "anahtar kelime eşleşmedi"
+        return False, "anahtar kelime eÅŸleÅŸmedi"
 
     # KPSS P94 rule B
     ok, reason = is_p94_only_match(post, max_min_score)
@@ -133,11 +133,30 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
     session.headers.update({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) kamu-ilan-takip/1.0"
     })
-    # İsteğe bağlı Türkiye çıkışlı proxy (GitHub Secret: PROXY_URL)
+    # Ä°steÄŸe baÄŸlÄ± TÃ¼rkiye Ã§Ä±kÄ±ÅŸlÄ± proxy (GitHub Secret: PROXY_URL)
     proxy_url = os.environ.get("PROXY_URL", "").strip()
     if proxy_url:
         session.proxies.update({"http": proxy_url, "https": proxy_url})
-        print("Proxy kullanılıyor (Türkiye çıkışı).")
+        print("Proxy kullanÄ±lÄ±yor (TÃ¼rkiye Ã§Ä±kÄ±ÅŸÄ±).")
+        # Gecici tanilama (proxy ile cikis ve ana sayfa durumu)
+        from urllib.parse import urlparse
+        p = urlparse(proxy_url)
+        print(f"[diag] proxy host={p.hostname} port={p.port} user={bool(p.username)} pass={bool(p.password)}")
+        print("[diag] env proxy keys:", [k for k in sorted(os.environ) if "PROXY" in k.upper()])
+        pr = {"http": proxy_url, "https": proxy_url}
+        for name, url, hdrs in [
+            ("ipify", "https://api.ipify.org", None),
+            ("kamuilan", "https://kamuilan.sbb.gov.tr/", kamuilan.DEFAULT_HEADERS),
+            ("kariyerkapisi", "https://api.kariyerkapisi.gov.tr/api/ilan/GetIseAlimPage", None),
+        ]:
+            try:
+                rr = requests.get(url, proxies=pr, headers=hdrs, timeout=20) if name != "kariyerkapisi" else requests.post(
+                    url, proxies=pr, headers=kariyerkapisi.DEFAULT_HEADERS,
+                    json={"krM_ID": 0, "searchText": "", "il": "0", "ilanTuru": "0"}, timeout=20,
+                )
+                print(f"[diag] {name} {rr.status_code} server={rr.headers.get('Server')} len={len(rr.content)}")
+            except Exception as e:
+                print(f"[diag] {name} FAIL {type(e).__name__}")
 
     all_posts: list[JobPosting] = []
     errors: list[str] = []
@@ -149,7 +168,7 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
             continue
         mod = SOURCE_MODULES.get(name)
         if not mod:
-            errors.append(f"Bilinmeyen kaynak modülü: {name}")
+            errors.append(f"Bilinmeyen kaynak modÃ¼lÃ¼: {name}")
             continue
         try:
             posts, src_errors = mod.fetch(config, session)
@@ -198,7 +217,7 @@ def main() -> int:
     new_posts.sort(key=sort_key)
     matched.sort(key=sort_key)
 
-    # Detay özetlerini ekle (özel şartlar, KPSS, eğitim, kontenjan, başvuru)
+    # Detay Ã¶zetlerini ekle (Ã¶zel ÅŸartlar, KPSS, eÄŸitim, kontenjan, baÅŸvuru)
     cities = config.get("filters", {}).get("cities", [])
     def ensure_summary(p: dict[str, Any]) -> None:
         extra = p.get("extra") or {}
@@ -209,9 +228,9 @@ def main() -> int:
         if len(scores) > 1:
             limit = config.get("filters", {}).get("kpss", {}).get("max_min_score", 62.17696)
             over = [s for s in scores if s > limit]
-            note = "P94 taban puanları: " + ", ".join(str(s) for s in scores)
+            note = "P94 taban puanlarÄ±: " + ", ".join(str(s) for s in scores)
             if over:
-                note += f" (DİKKAT: {', '.join(str(s) for s in over)} > puanınız)"
+                note += f" (DÄ°KKAT: {', '.join(str(s) for s in over)} > puanÄ±nÄ±z)"
             summary.insert(0, note)
         p["summary"] = summary[:10]
 
@@ -220,7 +239,7 @@ def main() -> int:
     for p in new_posts:
         ensure_summary(p)
 
-    # Telegram mesaj sınırı / sel baskını önlemi: çalıştırma başına en fazla 25 ilan
+    # Telegram mesaj sÄ±nÄ±rÄ± / sel baskÄ±nÄ± Ã¶nlemi: Ã§alÄ±ÅŸtÄ±rma baÅŸÄ±na en fazla 25 ilan
     deferred = 0
     if len(new_posts) > 25:
         deferred = len(new_posts) - 25
@@ -246,19 +265,19 @@ def main() -> int:
     send_ok = False
     send_error = None
     if dry_run:
-        print("DRY_RUN=1 -> Telegram gönderimi atlandı.")
+        print("DRY_RUN=1 -> Telegram gÃ¶nderimi atlandÄ±.")
         print(message)
         send_ok = True
     else:
         try:
             send_message(message)
             send_ok = True
-            print("Telegram bildirimi gönderildi.")
+            print("Telegram bildirimi gÃ¶nderildi.")
         except Exception as e:
             send_error = f"{e.__class__.__name__}: {e}"
-            print(f"Telegram gönderim hatası: {send_error}", file=sys.stderr)
+            print(f"Telegram gÃ¶nderim hatasÄ±: {send_error}", file=sys.stderr)
 
-    # Update state only if actually sent (dry run / hata durumunda ilanlar "yeni" kalır)
+    # Update state only if actually sent (dry run / hata durumunda ilanlar "yeni" kalÄ±r)
     if send_ok and not dry_run and only_new:
         seen = list(dict.fromkeys((state.get("seen_ids") or []) + [p["id"] for p in new_posts]))
         # cap to avoid unbounded growth
