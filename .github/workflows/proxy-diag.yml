@@ -1,0 +1,28 @@
+name: Proxy Testi
+on: workflow_dispatch
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test
+        env:
+          PROXY_URL: ${{ secrets.PROXY_URL }}
+        run: |
+          python -m pip install -q requests
+          python - <<'PY'
+          import os, requests
+          from urllib.parse import urlparse
+          u = os.environ.get("PROXY_URL", "").strip()
+          if not u:
+              print("PROXY_URL BOS")
+          else:
+              p = urlparse(u)
+              print("PROXY", p.hostname, p.port, "user:", bool(p.username), "pass:", bool(p.password))
+              pr = {"http": u, "https": u}
+              for name, url in [("IPIFY", "https://api.ipify.org"), ("KAMUILAN", "https://kamuilan.sbb.gov.tr/")]:
+                  try:
+                      r = requests.get(url, proxies=pr, timeout=20)
+                      print(name, r.status_code, r.text.strip()[:60] if name == "IPIFY" else "")
+                  except Exception as e:
+                      print(name, "FAIL", type(e).__name__)
+          PY
