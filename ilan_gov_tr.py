@@ -1,11 +1,21 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from typing import Any
-from urllib.parse import quote_plus
+import re
 
 import requests
 
-from .common import JobPosting, absolute_url, detect_city, detect_employment_type, extract_p94_info, make_soup, normalize_text, request_with_retry, safe_get_text
+from .common import (
+    JobPosting,
+    absolute_url,
+    detect_city,
+    detect_employment_type,
+    extract_p94_info,
+    make_soup,
+    normalize_text,
+    request_with_retry,
+    safe_get_text,
+)
 
 BASE = "https://www.ilan.gov.tr"
 DEFAULT_HEADERS = {
@@ -13,14 +23,15 @@ DEFAULT_HEADERS = {
     "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.5",
 }
 
-# Search URLs to try. ilan.gov.tr structure can change; we keep this best-effort.
+# Search URLs to try. ilan.gov.tr is a SPA (Angular) and mostly renders client-side.
+# Keep best-effort static parsing, but do not treat this source as fully reliable.
 SEARCH_URLS = [
-    f"{BASE}/ilan/kategori/12/kamu-personel-alim-ilanlari",
-    f"{BASE}/ilan/kategori/9/is-ilanlari",
-    f"{BASE}/ilan/arama?aranan=personel",
-    f"{BASE}/ilan/arama?aranan=sozlesmeli+personel",
-    f"{BASE}/ilan/arama?aranan=teknisyen",
-    f"{BASE}/ilan/arama?aranan=sofor",
+    "https://www.ilan.gov.tr/ilan/kategori/9/kamu-isci-alim-ilanlari",
+    "https://www.ilan.gov.tr/ilan/kategori/12/kamu-personel-alim-ilanlari",
+    "https://www.ilan.gov.tr/ilan/kategori/8/kamu-akademik-personel",
+    "https://www.ilan.gov.tr/ilan/arama?aranan=personel",
+    "https://www.ilan.gov.tr/ilan/arama?aranan=sozlesmeli+personel",
+    "https://www.ilan.gov.tr/ilan/arama?aranan=teknisyen",
 ]
 
 
@@ -58,16 +69,9 @@ def _parse_cards(html: str, cities: list[str]) -> list[JobPosting]:
         org = ""
         deadline = ""
         # try to find date-like token
-        import re
-
         m = re.search(r"(\d{2}[./]\d{2}[./]\d{4})", blob)
         if m:
             deadline = m.group(1)
-        # try common labels
-        for label in ["Kurum", "KURUM", "İlan Sahibi"]:
-            if label.lower() in blob.lower():
-                # crude split
-                pass
         postings.append(
             JobPosting(
                 source="ilan.gov.tr",
@@ -92,7 +96,16 @@ def fetch(config: dict[str, Any], session: requests.Session) -> tuple[list[JobPo
     seen = set()
     any_ok = False
 
-    for url in SEARCH_URLS:
+    cfg_urls: list[str] = []
+    for src in config.get("sources", []):
+        if isinstance(src, dict) and src.get("name") == "ilan.gov.tr" and src.get("enabled", True):
+            if src.get("url"):
+                cfg_urls.append(str(src["url"]))
+            for u in src.get("extra_urls") or []:
+                cfg_urls.append(str(u))
+    urls = cfg_urls + [u for u in SEARCH_URLS if u not in cfg_urls]
+
+    for url in urls:
         try:
             r = request_with_retry(session, "GET", url, retries=2, headers=DEFAULT_HEADERS, timeout=(10, 30))
             if not r.ok:
@@ -107,8 +120,8 @@ def fetch(config: dict[str, Any], session: requests.Session) -> tuple[list[JobPo
         except Exception as e:
             errors.append(f"ilan.gov.tr erişim hatası ({url}): {e.__class__.__name__}")
 
-    if not any_ok and not all_posts:
-        if not errors:
-            errors.append("ilan.gov.tr: erişilemedi")
-    # de-dup by title+url already handled
+    if not any_ok and not all_posts and not errors:
+        errors.append("ilan.gov.tr: erişilemedi")
+    if not all_posts:
+        errors.append("ilan.gov.tr: içerik JavaScript ile yükleniyor; statik taramada ilan ayrıştırılamadı (SPA).")
     return all_posts, errors

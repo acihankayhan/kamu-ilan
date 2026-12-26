@@ -69,18 +69,22 @@
     {
       "name": "ilan.gov.tr",
       "enabled": true,
-      "url": "https://www.ilan.gov.tr"
+      "url": "https://www.ilan.gov.tr/ilan/kategori/8/kamu-akademik-personel",
+      "extra_urls": [
+        "https://www.ilan.gov.tr/ilan/kategori/9/kamu-isci-alim-ilanlari",
+        "https://www.ilan.gov.tr/ilan/kategori/12/kamu-personel-alim-ilanlari"
+      ],
+      "note": "ilan.gov.tr SPA'dır; statik ayrıştırma sınırlı olabilir. Kullanıcı linkleri eklendi."
     },
     {
-      "name": "kamuilan.gov.tr",
-      "enabled": false,
-      "url": "https://kamuilan.gov.tr",
-      "note": "Bu alan adının DNS kaydı yok; kapsam ilan.gov.tr ile örtüşüyor"
+      "name": "kamuilan.sbb.gov.tr",
+      "enabled": true,
+      "url": "https://kamuilan.sbb.gov.tr"
     },
     {
       "name": "iskur.gov.tr",
       "enabled": true,
-      "url": "https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx"
+      "url": "https://www.iskur.gov.tr/ilanlar/kamu-memur-alim-ilanlari/"
     },
     {
       "name": "resmigazete.gov.tr",

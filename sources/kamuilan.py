@@ -1,99 +1,161 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from typing import Any
+import io
 import re
 
 import requests
 
-from .common import JobPosting, absolute_url, detect_city, detect_employment_type, extract_p94_info, make_soup, normalize_text, request_with_retry, safe_get_text
+from .common import (
+    JobPosting,
+    absolute_url,
+    detect_city,
+    detect_employment_type,
+    extract_p94_info,
+    extract_p94_scores,
+    make_soup,
+    normalize_text,
+    request_with_retry,
+    safe_get_text,
+    summarize_requirements,
+)
 
-BASE = "https://kamuilan.gov.tr"
+BASE = "https://kamuilan.sbb.gov.tr"
+LIST_URL = f"{BASE}/"
 DEFAULT_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) kamu-ilan-takip/1.0",
     "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.5",
+    "Referer": LIST_URL,
 }
 
-SEARCH_URLS = [
-    f"{BASE}/",
-    f"{BASE}/ilanlar",
-    f"{BASE}/is-ilanlari",
-    f"{BASE}/arama?q=personel",
-    f"{BASE}/arama?q=teknisyen",
-    f"{BASE}/arama?q=sofor",
-]
+
+def _extract_pdf_text(content: bytes) -> str:
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(content))
+        parts: list[str] = []
+        for page in reader.pages[:12]:
+            parts.append(page.extract_text() or "")
+        return normalize_text("\n".join(parts))
+    except Exception:
+        # best-effort fallback: pull readable strings
+        try:
+            text = content.decode("latin-1", errors="ignore")
+            chunks = re.findall(r"\(([^)]{3,})\)", text)
+            return normalize_text(" ".join(chunks))
+        except Exception:
+            return ""
 
 
-def _parse(html: str, cities: list[str]) -> list[JobPosting]:
+def _parse_listing(html: str) -> list[dict[str, str]]:
     soup = make_soup(html)
-    posts: list[JobPosting] = []
+    items: list[dict[str, str]] = []
     seen = set()
-    for a in soup.select("a[href]"):
-        href = a.get("href") or ""
-        if href.startswith("#") or href.startswith("javascript"):
+    for a in soup.select("a[href*='ilanDetay.aspx?kod=']"):
+        href = (a.get("href") or "").strip()
+        if not href:
             continue
         url = absolute_url(BASE, href)
-        # Heuristic: keep likely listing/detail links
-        if not any(x in url.lower() for x in ["/ilan", "/is-ilani", "/detay", "kamuilan.gov.tr"]):
+        if url in seen:
             continue
-        if url.rstrip("/") == BASE.rstrip("/"):
+        seen.add(url)
+
+        org = safe_get_text(a.select_one(".black"))
+        title = safe_get_text(a.select_one(".patrol"))
+        date_txt = safe_get_text(a.select_one(".h5date"))
+        if not title:
+            # fallback: whole anchor text
+            blob = normalize_text(a.get_text(" ", strip=True))
+            title = blob
+        if not title:
             continue
-        title = safe_get_text(a)
-        container = a.find_parent(["article", "li", "tr", "div"]) or a
-        blob = normalize_text(container.get_text(" ", strip=True))
-        if len(title) < 6:
-            # try heading inside container
-            h = container.find(["h1", "h2", "h3", "h4", "strong"])
-            title = safe_get_text(h)
-        if len(title) < 6:
-            continue
-        # skip nav links
-        if len(blob) < 15:
-            continue
-        key = url + "|" + title.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        city = detect_city(blob, cities)
-        employment = detect_employment_type(blob)
-        kpss_type, min_score = extract_p94_info(blob)
-        m = re.search(r"(\d{2}[./]\d{2}[./]\d{4})", blob)
-        deadline = m.group(1) if m else ""
-        posts.append(
-            JobPosting(
-                source="kamuilan.gov.tr",
-                title=title[:200],
-                organization="",
-                city=city,
-                employment_type=employment,
-                kpss_type=kpss_type or "",
-                min_score=min_score,
-                deadline=deadline,
-                url=url,
-                description=blob[:500],
-            )
-        )
-    return posts
+        items.append({"url": url, "organization": org, "title": title, "date": date_txt})
+    return items
 
 
 def fetch(config: dict[str, Any], session: requests.Session) -> tuple[list[JobPosting], list[str]]:
     errors: list[str] = []
     cities = config.get("filters", {}).get("cities", [])
-    out: list[JobPosting] = []
-    seen = set()
-    any_ok = False
-    for url in SEARCH_URLS:
+
+    # SBB site requires a real session cookie from homepage before detail PDF.
+    s = requests.Session()
+    s.headers.update(DEFAULT_HEADERS)
+    s.proxies.update(getattr(session, "proxies", {}) or {})
+
+    try:
+        home = request_with_retry(s, "GET", LIST_URL, retries=3, headers=DEFAULT_HEADERS, timeout=(15, 60))
+        if not home.ok:
+            errors.append(f"kamuilan.sbb.gov.tr HTTP {home.status_code}: ana sayfa")
+            return [], errors
+    except Exception as e:
+        errors.append(f"kamuilan.sbb.gov.tr erişim hatası: {e.__class__.__name__}: {e}")
+        return [], errors
+
+    items = _parse_listing(home.content.decode("utf-8", errors="ignore"))
+    if not items:
+        errors.append("kamuilan.sbb.gov.tr: ana sayfada ilan linki bulunamadı.")
+        return [], errors
+
+    postings: list[JobPosting] = []
+    for item in items[:120]:
+        url = item["url"]
+        title = item.get("title") or "(başlıksız)"
+        org = item.get("organization") or "Kamu kurumu"
+        date_txt = item.get("date") or ""
+        blob = " ".join([org, title, date_txt])
+        detail_text = ""
+
         try:
-            r = request_with_retry(session, "GET", url, retries=2, headers=DEFAULT_HEADERS, timeout=(10, 30))
-            if not r.ok:
-                errors.append(f"kamuilan.gov.tr HTTP {r.status_code}: {url}")
-                continue
-            any_ok = True
-            for p in _parse(r.text, cities):
-                if p.url not in seen:
-                    seen.add(p.url)
-                    out.append(p)
+            r = request_with_retry(
+                s,
+                "GET",
+                url,
+                retries=2,
+                headers={**DEFAULT_HEADERS, "Referer": LIST_URL},
+                timeout=(15, 60),
+            )
+            content_type = (r.headers.get("Content-Type") or "").lower()
+            body = r.content or b""
+            if r.ok and body:
+                if "pdf" in content_type or body[:4] == b"%PDF":
+                    detail_text = _extract_pdf_text(body)
+                else:
+                    soup = make_soup(body.decode("utf-8", errors="ignore"))
+                    detail_text = normalize_text((soup.body or soup).get_text(" ", strip=True))
+                if detail_text:
+                    blob = blob + "\n" + detail_text
         except Exception as e:
-            errors.append(f"kamuilan.gov.tr erişim hatası ({url}): {e.__class__.__name__}")
-    if not any_ok and not out and not errors:
-        errors.append("kamuilan.gov.tr: erişilemedi")
-    return out, errors
+            errors.append(f"kamuilan.sbb.gov.tr detay hatası: {e.__class__.__name__}")
+
+        city = detect_city(blob, cities)
+        employment = detect_employment_type(blob)
+        kpss_type, min_score = extract_p94_info(blob)
+        scores = extract_p94_scores(blob)
+        summary = summarize_requirements(blob, cities, max_bullets=10)
+
+        deadline = ""
+        m = re.search(r"son\s+başvuru[^\d]{0,40}(\d{2}[./]\d{2}[./]\d{4})", blob, re.I)
+        if m:
+            deadline = m.group(1)
+        if not deadline:
+            m2 = re.search(r"(\d{2}[./]\d{2}[./]\d{4})", date_txt)
+            deadline = m2.group(1) if m2 else ""
+
+        postings.append(
+            JobPosting(
+                source="kamuilan.sbb.gov.tr",
+                title=title[:220],
+                organization=org,
+                city=city,
+                employment_type=employment,
+                kpss_type=kpss_type or "",
+                min_score=min_score,
+                deadline=deadline or date_txt,
+                url=url,
+                description=blob[:60000],
+                extra={"p94_scores": scores, "summary": summary, "detail_read": bool(detail_text)},
+            )
+        )
+
+    return postings, errors

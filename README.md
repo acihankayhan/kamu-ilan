@@ -1,4 +1,4 @@
-# Kamu İlan Takip (Telegram + GitHub Actions)
+﻿# Kamu İlan Takip (Telegram + GitHub Actions)
 
 Bu proje, belirlediğiniz kriterlere uyan **kamu personeli ilanlarını** günlük olarak tarar ve **sadece yeni** ilanları Telegram üzerinden bildirir.
 
@@ -10,12 +10,12 @@ Planınıza göre varsayılan kurulum:
 - KPSS kuralı: **Sadece P94** ilanları, min P94 şartı **<= 62.17696** olanlar bildirilir
 
 ## Takip edilen kaynaklar
-- https://kariyerkapisi.gov.tr (resmî API: `api.kariyerkapisi.gov.tr/api/ilan/GetIseAlimPage` + ilan detayları)
-- https://www.ilan.gov.tr
-- https://kamuilan.gov.tr *(devre dışı: alan adının DNS kaydı yok; kapsam ilan.gov.tr ile aynı)*
-- https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx
+- https://kariyerkapisi.gov.tr/isealim (resmî API: `api.kariyerkapisi.gov.tr` üzerinden tam ilan metni + alt ilan/kontenjan okunur)
+- https://kamuilan.sbb.gov.tr (SBB kamu ilanları; detay PDF'leri session ile indirilip metin çıkarılır)
+- https://www.ilan.gov.tr/ilan/kategori/8/kamu-akademik-personel (+ kategori 9/12) (SPA; statik tarama sınırlı)
+- https://www.iskur.gov.tr/ilanlar/kamu-memur-alim-ilanlari/ (bazı ortamlarda erişim/timeout olabilir)
 - https://www.resmigazete.gov.tr
-- https://yerelyonetimler.csb.gov.tr (duyuru detay sayfaları dahil)
+- https://yerelyonetimler.csb.gov.tr (duyuru + detay sayfası okunur)
 
 > Not: Bazı kaynakların sayfa yapısı dinamik/değişken olabilir. Tarayıcı erişemediğinde veya yapı değiştiğinde kaynak raporda "erişilemedi/ayrıştırılamadı" olarak görünür; diğer kaynaklar taranmaya devam eder.
 

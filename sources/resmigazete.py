@@ -1,11 +1,21 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from typing import Any
 import re
 
 import requests
 
-from .common import JobPosting, absolute_url, detect_city, detect_employment_type, extract_p94_info, make_soup, normalize_text, request_with_retry, safe_get_text
+from .common import (
+    JobPosting,
+    absolute_url,
+    detect_city,
+    detect_employment_type,
+    extract_p94_info,
+    make_soup,
+    normalize_text,
+    request_with_retry,
+    safe_get_text,
+)
 
 BASE = "https://www.resmigazete.gov.tr"
 DEFAULT_HEADERS = {
@@ -13,57 +23,56 @@ DEFAULT_HEADERS = {
     "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.5",
 }
 
-# Resmi Gazete has ilan/personel sections; exact structure can vary. We try common pages.
 CANDIDATE_URLS = [
     f"{BASE}/ilanlar",
     f"{BASE}/ilanlar?ilanTip=personel",
     f"{BASE}/",
 ]
 
-KEYWORDS_HINT = ["personel alım", "işçi alım", "sözleşmeli personel", "teknisyen", "şoför", "usta", "makine"]
 
-
-def _parse(html: str, cities: list[str]) -> list[JobPosting]:
+def _parse_links(html: str, page_url: str, cities: list[str]) -> list[JobPosting]:
     soup = make_soup(html)
     posts: list[JobPosting] = []
     seen = set()
+
     for a in soup.select("a[href]"):
-        href = a.get("href") or ""
-        url = absolute_url(BASE, href)
-        if BASE not in url:
+        href = (a.get("href") or "").strip()
+        if not href or href.startswith("javascript:") or href.startswith("#"):
             continue
-        text = safe_get_text(a)
-        container = a.find_parent(["li", "article", "div", "tr"]) or a
+        url = absolute_url(page_url, href)
+        if "resmigazete.gov.tr" not in url.lower():
+            continue
+        if not any(x in url.lower() for x in ["ilan", "personel", "duyuru"]):
+            continue
+        title = safe_get_text(a)
+        container = a.find_parent(["li", "tr", "article", "div"]) or a
         blob = normalize_text(container.get_text(" ", strip=True))
-        hay = (text + " " + blob).lower()
-        if not any(k in hay for k in KEYWORDS_HINT) and "/ilan" not in url.lower():
-            continue
-        if len(text) < 6:
+        if len(title) < 8:
             h = container.find(["h1", "h2", "h3", "h4", "strong"])
-            text = safe_get_text(h)
-        if len(text) < 6:
+            title = safe_get_text(h)
+        if len(title) < 8 or len(blob) < 15:
             continue
-        key = url + "|" + text.lower()
+        key = (url + "|" + title.lower()).strip()
         if key in seen:
             continue
         seen.add(key)
+
         city = detect_city(blob, cities)
         employment = detect_employment_type(blob)
         kpss_type, min_score = extract_p94_info(blob)
         m = re.search(r"(\d{2}[./]\d{2}[./]\d{4})", blob)
-        deadline = m.group(1) if m else ""
         posts.append(
             JobPosting(
                 source="resmigazete.gov.tr",
-                title=text[:200],
-                organization="Resmî Gazete ilanı",
+                title=title[:220],
+                organization="Resmî Gazete / ilan",
                 city=city,
                 employment_type=employment,
                 kpss_type=kpss_type or "",
                 min_score=min_score,
-                deadline=deadline,
+                deadline=m.group(1) if m else "",
                 url=url,
-                description=blob[:500],
+                description=blob[:1200],
             )
         )
     return posts
@@ -75,23 +84,31 @@ def fetch(config: dict[str, Any], session: requests.Session) -> tuple[list[JobPo
     out: list[JobPosting] = []
     seen = set()
     any_ok = False
-    for url in CANDIDATE_URLS:
+
+    cfg_url = ""
+    for src in config.get("sources", []):
+        if isinstance(src, dict) and src.get("name") == "resmigazete.gov.tr" and src.get("enabled", True):
+            cfg_url = str(src.get("url") or "").strip()
+            break
+    urls = ([cfg_url] if cfg_url else []) + [u for u in CANDIDATE_URLS if u != cfg_url]
+
+    for url in urls:
         try:
             r = request_with_retry(session, "GET", url, retries=2, headers=DEFAULT_HEADERS, timeout=(10, 30))
             if not r.ok:
-                errors.append(f"Resmî Gazete HTTP {r.status_code}: {url}")
+                errors.append(f"resmigazete.gov.tr HTTP {r.status_code}: {url}")
                 continue
             any_ok = True
-            for p in _parse(r.text, cities):
-                if p.url not in seen:
-                    seen.add(p.url)
+            for p in _parse_links(r.content.decode("utf-8", errors="ignore"), url, cities):
+                key = p.url + "|" + p.title.lower()
+                if key not in seen:
+                    seen.add(key)
                     out.append(p)
         except Exception as e:
-            errors.append(f"Resmî Gazete erişim hatası ({url}): {e.__class__.__name__}")
-    if not any_ok and not errors:
-        errors.append("Resmî Gazete: erişilemedi")
-    # Note: RSS/structured feed would be better; this is best-effort.
-    if any_ok and not out:
-        # not an error, just no obvious matches on landing pages
-        pass
+            errors.append(f"resmigazete.gov.tr erişim hatası ({url}): {e.__class__.__name__}")
+
+    if not any_ok and not out and not errors:
+        errors.append("resmigazete.gov.tr: erişilemedi")
+    if not out:
+        errors.append("resmigazete.gov.tr: ilan sayfası ayrıştırılamadı (yapı farklı olabilir).")
     return out, errors

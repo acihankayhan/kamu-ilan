@@ -20,6 +20,7 @@ SOURCE_MODULES = {
     "kariyerkapisi": kariyerkapisi,
     "ilan.gov.tr": ilan_gov_tr,
     "kamuilan.gov.tr": kamuilan,
+    "kamuilan.sbb.gov.tr": kamuilan,
     "iskur.gov.tr": iskur,
     "resmigazete.gov.tr": resmigazete,
     "yerelyonetimler.csb.gov.tr": yerelyonetimler,
