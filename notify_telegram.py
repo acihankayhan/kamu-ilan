@@ -5,6 +5,8 @@ from typing import Any
 
 import requests
 
+from sources.common import request_with_retry
+
 
 TELEGRAM_API = "https://api.telegram.org"
 
@@ -31,7 +33,6 @@ def _chunk(text: str, limit: int = 3800) -> list[str]:
             if current:
                 parts.append(current)
             if len(line) > limit:
-                # hard split
                 for i in range(0, len(line), limit):
                     parts.append(line[i : i + limit])
                 current = ""
@@ -49,14 +50,15 @@ def send_message(text: str, disable_preview: bool = True) -> list[dict[str, Any]
     url = f"{TELEGRAM_API}/bot{token}/sendMessage"
     results = []
     for part in _chunk(text):
-        resp = requests.post(
+        resp = request_with_retry(
+            requests.Session(),
+            "POST",
             url,
             json={
                 "chat_id": chat_id,
                 "text": part,
                 "disable_web_page_preview": disable_preview,
             },
-            timeout=30,
         )
         if not resp.ok:
             raise RuntimeError(f"Telegram API hatası: HTTP {resp.status_code} - {resp.text[:300]}")
@@ -72,21 +74,27 @@ def format_posting(p: dict[str, Any], index: int) -> str:
     org = p.get("organization") or "-"
     city = p.get("city") or "-"
     emp = p.get("employment_type") or "-"
-    kpss = p.get("kpss_type") or "P94?"
+    kpss = p.get("kpss_type") or "P94"
     min_score = p.get("min_score")
     score_txt = f"{min_score}" if min_score is not None else "belirtilmemiş"
     deadline = p.get("deadline") or "-"
     url = p.get("url") or "-"
     source = p.get("source") or "-"
-    return (
-        f"{index}. {title}\n"
-        f"   Kurum: {org}\n"
-        f"   Şehir: {city} | Tür: {emp}\n"
-        f"   KPSS: {kpss} | Min puan: {score_txt}\n"
-        f"   Son başvuru: {deadline}\n"
-        f"   Kaynak: {source}\n"
-        f"   Link: {url}"
-    )
+    lines = [
+        f"{index}. {title}",
+        f"   Kurum: {org}",
+        f"   Şehir: {city} | Tür: {emp}",
+        f"   KPSS: {kpss} | Min puan: {score_txt}",
+        f"   Son başvuru: {deadline}",
+        f"   Kaynak: {source}",
+        f"   Link: {url}",
+    ]
+    summary = p.get("summary") or []
+    if summary:
+        lines.append("   Detay özeti (özel şartlar):")
+        for item in summary[:8]:
+            lines.append(f"    • {item}")
+    return "\n".join(lines)
 
 
 def build_summary_message(new_posts: list[dict[str, Any]], errors: list[str], stats: dict[str, Any]) -> str:
@@ -94,6 +102,7 @@ def build_summary_message(new_posts: list[dict[str, Any]], errors: list[str], st
         "Kamu ilan taraması (P94, yeni ilanlar)\n"
         f"Tarih (UTC): {stats.get('run_at','-')}\n"
         f"Toplam bulunan: {stats.get('total_found',0)} | Filtreye uyan: {stats.get('matched',0)} | Yeni: {len(new_posts)}\n"
+        + (f"({stats.get('deferred',0)} ilan sonraki çalıştırmaya bırakıldı)\n" if stats.get('deferred') else "")
     )
     lines = [header]
     if new_posts:
@@ -106,7 +115,6 @@ def build_summary_message(new_posts: list[dict[str, Any]], errors: list[str], st
     if errors:
         lines.append("")
         lines.append("Kaynak notları/hatalar:")
-        # keep errors short
         for e in errors[:10]:
             lines.append(f"- {e[:300]}")
         if len(errors) > 10:

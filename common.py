@@ -83,37 +83,111 @@ def parse_float_tr(value: str) -> Optional[float]:
         return None
 
 
-def extract_p94_info(text: str) -> tuple[Optional[str], Optional[float]]:
-    t = fold_tr(text)
-    # Must be P94 specifically
-    if "p94" not in t and "p 94" not in t and "kp ss p94" not in t:
-        # sometimes written as KPSSP94
-        if "kpss" in t and "94" in t and "p94" in t.replace(" ", ""):
-            pass
-        else:
-            # still detect compact P94
-            if re.search(r"\bp\s*94\b", t):
-                pass
-            elif "p94" in t.replace(" ", ""):
-                pass
-            else:
-                return None, None
+def clean_bbcode(value: str) -> str:
+    """Kariyer Kapısı ilanMetni BBCode/HTML karışımını okunabilir metne çevirir."""
+    if not value:
+        return ""
+    t = value.replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n")
+    t = re.sub(r"\[\s*br\s*\]", "\n", t, flags=re.I)
+    t = re.sub(r"\[/?[a-z0-9=]+[^\]]*\]", " ", t, flags=re.I)
+    t = re.sub(r"<[^>]+>", " ", t)
+    return normalize_text(t)
 
-    # find score near p94
+
+def has_p94(text: str) -> bool:
+    t = fold_tr(text)
+    return bool(re.search(r"p\s*94", t)) or "p94" in t.replace(" ", "")
+
+
+def extract_p94_scores(text: str) -> list[float]:
+    """P94 ile ilişkili taban/asgari puanları çıkarır (tüm pozisyonlar için)."""
+    t = fold_tr(text)
+    if not has_p94(t):
+        return []
+
+    scores: list[float] = []
+    # P94 -> sayı veya sayı -> P94, makul puan aralığı ve ondalıklı değerleri önceliklendir
     patterns = [
-        r"p\s*94[^\d]{0,40}(\d+[\.,]\d+|\d+)",
-        r"(\d+[\.,]\d+|\d+)[^\d]{0,40}p\s*94",
-        r"kpss\s*\(?\s*p\s*94\s*\)?[^\d]{0,40}(\d+[\.,]\d+|\d+)",
+        r"p\s*94[^\d]{0,80}(\d{2,3}[\.,]\d{1,6}|\d{2,3})\b",
+        r"(\d{2,3}[\.,]\d{1,6}|\d{2,3})[^\d]{0,80}p\s*94",
+        r"(?:taban|asgari|en az|minimum)[^\d]{0,50}(\d{2,3}[\.,]\d{1,6})\b",
     ]
     for pat in patterns:
-        m = re.search(pat, t)
-        if m:
-            return "P94", parse_float_tr(m.group(1))
+        for m in re.finditer(pat, t):
+            val = parse_float_tr(m.group(1))
+            if val is None or not (40 <= val <= 100):
+                continue
+            # yıl/yaş/kanun maddesi gibi yanlış eşleşmeleri ele
+            if val in {2024, 2025, 2026, 2027, 657, 5393}:
+                continue
+            if round(val) == val and int(val) < 50 and "." not in m.group(1) and "," not in m.group(1):
+                continue
+            if val not in scores:
+                scores.append(val)
+    return sorted(scores)
 
-    # p94 mentioned but no explicit min score
-    if re.search(r"\bp\s*94\b", t) or "p94" in t.replace(" ", ""):
-        return "P94", None
-    return None, None
+
+def extract_p94_info(text: str) -> tuple[Optional[str], Optional[float]]:
+    if not has_p94(text):
+        return None, None
+    scores = extract_p94_scores(text)
+    return "P94", (min(scores) if scores else None)
+
+
+def request_with_retry(session: Any, method: str, url: str, retries: int = 3, **kwargs: Any) -> Any:
+    """Yurt dışı IP kısıtları / geçici timeout için tekrar denemeli istek."""
+    import time
+
+    kwargs.setdefault("timeout", (15, 45))
+    last_exc: Exception | None = None
+    for attempt in range(retries):
+        try:
+            return session.request(method, url, **kwargs)
+        except Exception as e:
+            last_exc = e
+            if attempt + 1 < retries:
+                time.sleep(1.5 * (attempt + 1))
+    raise last_exc if last_exc else RuntimeError("İstek başarısız")
+
+
+def summarize_requirements(text: str, cities: list[str] | None = None, max_bullets: int = 10) -> list[str]:
+    """İlan detay metninden özel şart / KPSS / eğitim / kontenjan / başvuru özeti çıkarır."""
+    t = clean_bbcode(text)
+    if not t:
+        return []
+    # paragraf/cümle parçalarına böl
+    rough = re.split(r"\n+|(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9])|•|▪|\u2022", t)
+    parts = [normalize_text(p) for p in rough if len(normalize_text(p)) >= 12]
+
+    groups: list[tuple[str, tuple[str, ...]]] = [
+        ("KPSS", ("kpss", "p94", "taban puan", "asgari puan", "puan türü", "puanı")),
+        ("Eğitim", ("öğrenim", "mezun", "ortaöğretim", "lise", "bölüm", "fakülte", "meslek yüksekokulu", "diploma")),
+        ("Şart", ("özel şart", "deneyim", "tecrübe", "yaş", "ehliyet", "sertifika", "belge", "askerlik", "kadın", "erkek", "engelli")),
+        ("Kadro", ("kontenjan", "kadro", "pozisyon", "unvan", "alım", "istihdam")),
+        ("Başvuru", ("başvuru", "e-devlet", "son başvuru", "ilk defa")),
+    ]
+
+    picked: list[str] = []
+    for label, kws in groups:
+        for p in parts:
+            fp = fold_tr(p)
+            if any(fold_tr(k) in fp for k in kws):
+                # sadece özetlenebilir anlamlı satırlar
+                if len(p) > 420:
+                    p = p[:417].rsplit(" ", 1)[0] + "..."
+                item = f"{label}: {p}"
+                if item not in picked:
+                    picked.append(item)
+                break
+
+    if cities:
+        found = [c for c in cities if fold_tr(c) in fold_tr(t)]
+        if found:
+            loc = "Şehir(ler): " + ", ".join(dict.fromkeys(found))
+            if loc not in picked:
+                picked.insert(0, loc)
+
+    return picked[:max_bullets]
 
 
 def contains_any(text: str, keywords: list[str]) -> bool:

@@ -5,7 +5,7 @@ import re
 
 import requests
 
-from .common import JobPosting, absolute_url, detect_city, detect_employment_type, extract_p94_info, make_soup, normalize_text, safe_get_text
+from .common import JobPosting, absolute_url, detect_city, detect_employment_type, extract_p94_info, make_soup, normalize_text, request_with_retry, safe_get_text
 
 BASE = "https://kamuilan.gov.tr"
 DEFAULT_HEADERS = {
@@ -83,7 +83,7 @@ def fetch(config: dict[str, Any], session: requests.Session) -> tuple[list[JobPo
     any_ok = False
     for url in SEARCH_URLS:
         try:
-            r = session.get(url, headers=DEFAULT_HEADERS, timeout=30)
+            r = request_with_retry(session, "GET", url, retries=2, headers=DEFAULT_HEADERS, timeout=(10, 30))
             if not r.ok:
                 errors.append(f"kamuilan.gov.tr HTTP {r.status_code}: {url}")
                 continue

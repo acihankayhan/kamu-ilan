@@ -1,29 +1,5 @@
 {
   "seen_ids": [],
-  "last_run": "2026-12-25T22:59:46Z",
-  "last_sent_count": 0,
-  "last_stats": {
-    "run_at": "2026-12-25T22:59:46Z",
-    "total_found": 9,
-    "matched": 0,
-    "new": 0,
-    "per_source": {
-      "kariyerkapisi": 0,
-      "ilan.gov.tr": 0,
-      "kamuilan.gov.tr": 0,
-      "iskur.gov.tr": 5,
-      "resmigazete.gov.tr": 4,
-      "yerelyonetimler.csb.gov.tr": 0
-    }
-  },
-  "last_errors": [
-    "[kariyerkapisi] Kariyer Kapısı erişim hatası: ConnectionError",
-    "[kamuilan.gov.tr] kamuilan.gov.tr erişim hatası (https://kamuilan.gov.tr/): ConnectionError",
-    "[kamuilan.gov.tr] kamuilan.gov.tr erişim hatası (https://kamuilan.gov.tr/ilanlar): ConnectionError",
-    "[kamuilan.gov.tr] kamuilan.gov.tr erişim hatası (https://kamuilan.gov.tr/is-ilanlari): ConnectionError",
-    "[kamuilan.gov.tr] kamuilan.gov.tr erişim hatası (https://kamuilan.gov.tr/arama?q=personel): ConnectionError",
-    "[kamuilan.gov.tr] kamuilan.gov.tr erişim hatası (https://kamuilan.gov.tr/arama?q=teknisyen): ConnectionError",
-    "[kamuilan.gov.tr] kamuilan.gov.tr erişim hatası (https://kamuilan.gov.tr/arama?q=sofor): ConnectionError",
-    "[yerelyonetimler.csb.gov.tr] yerelyonetimler.csb.gov.tr erişim hatası: ConnectTimeout"
-  ]
+  "last_run": null,
+  "last_sent_count": 0
 }

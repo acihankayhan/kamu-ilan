@@ -64,7 +64,7 @@
     {
       "name": "kariyerkapisi",
       "enabled": true,
-      "url": "https://kariyerkapisi.cbiko.gov.tr"
+      "url": "https://kariyerkapisi.gov.tr"
     },
     {
       "name": "ilan.gov.tr",
@@ -73,8 +73,9 @@
     },
     {
       "name": "kamuilan.gov.tr",
-      "enabled": true,
-      "url": "https://kamuilan.gov.tr"
+      "enabled": false,
+      "url": "https://kamuilan.gov.tr",
+      "note": "Bu alan adının DNS kaydı yok; kapsam ilan.gov.tr ile örtüşüyor"
     },
     {
       "name": "iskur.gov.tr",

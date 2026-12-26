@@ -10,12 +10,12 @@ Planınıza göre varsayılan kurulum:
 - KPSS kuralı: **Sadece P94** ilanları, min P94 şartı **<= 62.17696** olanlar bildirilir
 
 ## Takip edilen kaynaklar
-- https://kariyerkapisi.cbiko.gov.tr
+- https://kariyerkapisi.gov.tr (resmî API: `api.kariyerkapisi.gov.tr/api/ilan/GetIseAlimPage` + ilan detayları)
 - https://www.ilan.gov.tr
-- https://kamuilan.gov.tr
+- https://kamuilan.gov.tr *(devre dışı: alan adının DNS kaydı yok; kapsam ilan.gov.tr ile aynı)*
 - https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx
 - https://www.resmigazete.gov.tr
-- https://yerelyonetimler.csb.gov.tr
+- https://yerelyonetimler.csb.gov.tr (duyuru detay sayfaları dahil)
 
 > Not: Bazı kaynakların sayfa yapısı dinamik/değişken olabilir. Tarayıcı erişemediğinde veya yapı değiştiğinde kaynak raporda "erişilemedi/ayrıştırılamadı" olarak görünür; diğer kaynaklar taranmaya devam eder.
 
@@ -26,6 +26,20 @@ Planınıza göre varsayılan kurulum:
 - KPSS: sadece P94, `max_min_score = 62.17696`
 
 Kriterleri değiştirmek için `config.json` dosyasını düzenleyin.
+
+## Son güncelleme (detay özeti + yurt dışı erişim)
+GitHub'a yeniden yüklenecek dosyalar:
+- `main.py`
+- `notify_telegram.py`
+- `config.json`
+- `.github/workflows/daily.yml`
+- `sources/common.py`
+- `sources/kariyerkapisi.py`
+- `sources/yerelyonetimler.py`
+- `sources/ilan_gov_tr.py`, `sources/kamuilan.py`, `sources/iskur.py`, `sources/resmigazete.py`
+- `README.md`
+
+İsteğe bağlı yeni secret: `PROXY_URL` (Türkiye çıkışlı proxy gerekirse).
 
 ## 1) Telegram bot hazırlığı
 1. Telegram'da **@BotFather** ile konuşun.
@@ -73,6 +87,20 @@ python main.py
 - `state.json` içindeki daha önce görülen ilan ID'leriyle karşılaştırır.
 - Yalnızca yeni ilanları Telegram'a gönderir.
 - Workflow, `state.json` değiştiyse repoya geri commit eder (tekrar bildirimleri önlemek için).
+
+## Yurt dışı IP kısıtlarına karşı önlemler
+1. **Doğru adresler ve resmî API'ler kullanılır:** Kariyer Kapısı için `api.kariyerkapisi.gov.tr/api/ilan/GetIseAlimPage` + `GetIlanPreviewPublic` + `GetAltIlanInfoByIlanIdPublic` çağrılır. `kamuilan.gov.tr` alan adı yoktur, devre dışıdır.
+2. **Tekrar deneme + uzun zaman aşımı:** Her istek 3 kez denenir (bağlantı 15 sn / okuma 60 sn).
+3. **İsteğe bağlı Türkiye çıkışlı proxy (`PROXY_URL`):** Bazı kurum siteleri GitHub'ın yurt dışı IP'sini engelleyebilir. Böyle bir durumda:
+   - Türkiye lokasyonlu bir VPS / proxy edinip (örn. `http://KULLANICI:SIFRE@SUNUCU:8080`),
+   - GitHub **Settings > Secrets and variables > Actions** bölümüne `PROXY_URL` secret'ı olarak ekleyin.
+   - Sistem otomatik olarak tüm kaynak isteklerini bu proxy üzerinden yapar; koda hiçbir şey yazmanız gerekmez.
+4. **Alternatif (PC açıkken, ücretsiz):** Taramayı bilgisayarınızda çalıştırıp yine Telegram'a göndermek isterseniz `python main.py` komutunu Windows Görev Zamanlayıcı ile 11:00'de çalıştırabilirsiniz. Bu durumda çıkış IP'si Türkiye olur.
+
+## Detaylı ilan okuma ve özet
+- Kariyer Kapısı'nda **her aktif ilanın tam metni** (`ilanMetni`) ve alt ilan/kontenjan bilgileri okunur.
+- Yerel Yönetimler duyurularında **her duyurunun detay sayfası** açılır.
+- Telegram mesajında her ilan için şu başlıklarda kısa özet üretilir: **KPSS/puan şartı, Eğitim/bölüm, Özel şartlar (yaş, deneyim, ehliyet, belge...), Kadro/kontenjan/unvan, Şehir(ler), Son başvuru, Başvuru linki**.
 
 ## Önemli notlar
 - "Puanınızın yettiği ilanlar" kuralı: min P94 şartı **62.17696'dan büyükse** ilan bildirilmez.

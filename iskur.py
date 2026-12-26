@@ -5,7 +5,7 @@ import re
 
 import requests
 
-from .common import JobPosting, absolute_url, detect_city, detect_employment_type, extract_p94_info, make_soup, normalize_text, safe_get_text
+from .common import JobPosting, absolute_url, detect_city, detect_employment_type, extract_p94_info, make_soup, normalize_text, request_with_retry, safe_get_text
 
 # ISKUR's classic page is ASP.NET and may require viewstate for real search.
 # We do a best-effort fetch of the public listing page and extract visible postings/links.
@@ -77,7 +77,7 @@ def fetch(config: dict[str, Any], session: requests.Session) -> tuple[list[JobPo
     errors: list[str] = []
     cities = config.get("filters", {}).get("cities", [])
     try:
-        r = session.get(LIST_URL, headers=DEFAULT_HEADERS, timeout=30)
+        r = request_with_retry(session, "GET", LIST_URL, retries=2, headers=DEFAULT_HEADERS, timeout=(10, 30))
         if r.ok:
             posts = _parse(r.text, cities)
             # The page often needs interactive search; return what we can.
@@ -91,7 +91,7 @@ def fetch(config: dict[str, Any], session: requests.Session) -> tuple[list[JobPo
     # try alternates
     for url in ALT_URLS:
         try:
-            r = session.get(url, headers=DEFAULT_HEADERS, timeout=20)
+            r = request_with_retry(session, "GET", url, retries=2, headers=DEFAULT_HEADERS, timeout=(10, 30))
             if r.ok:
                 errors.append("İŞKUR: ana sayfa erişildi, ancak açık iş ilanı listesi bu çalıştırmada ayrıştırılamadı.")
                 return [], errors

@@ -8,7 +8,7 @@ from typing import Any
 
 import requests
 
-from sources.common import JobPosting, contains_any, detect_city, extract_p94_info, fold_tr, now_iso
+from sources.common import JobPosting, contains_any, detect_city, extract_p94_info, fold_tr, now_iso, summarize_requirements
 from sources import kariyerkapisi, ilan_gov_tr, kamuilan, iskur, resmigazete, yerelyonetimler
 from notify_telegram import build_summary_message, send_message
 
@@ -132,6 +132,11 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
     session.headers.update({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) kamu-ilan-takip/1.0"
     })
+    # İsteğe bağlı Türkiye çıkışlı proxy (GitHub Secret: PROXY_URL)
+    proxy_url = os.environ.get("PROXY_URL", "").strip()
+    if proxy_url:
+        session.proxies.update({"http": proxy_url, "https": proxy_url})
+        print("Proxy kullanılıyor (Türkiye çıkışı).")
 
     all_posts: list[JobPosting] = []
     errors: list[str] = []
@@ -192,12 +197,41 @@ def main() -> int:
     new_posts.sort(key=sort_key)
     matched.sort(key=sort_key)
 
+    # Detay özetlerini ekle (özel şartlar, KPSS, eğitim, kontenjan, başvuru)
+    cities = config.get("filters", {}).get("cities", [])
+    def ensure_summary(p: dict[str, Any]) -> None:
+        extra = p.get("extra") or {}
+        summary = list(p.get("summary") or extra.get("summary") or [])
+        if not summary:
+            summary = summarize_requirements(p.get("description") or "", cities)
+        scores = extra.get("p94_scores") or []
+        if len(scores) > 1:
+            limit = config.get("filters", {}).get("kpss", {}).get("max_min_score", 62.17696)
+            over = [s for s in scores if s > limit]
+            note = "P94 taban puanları: " + ", ".join(str(s) for s in scores)
+            if over:
+                note += f" (DİKKAT: {', '.join(str(s) for s in over)} > puanınız)"
+            summary.insert(0, note)
+        p["summary"] = summary[:10]
+
+    for p in matched:
+        ensure_summary(p)
+    for p in new_posts:
+        ensure_summary(p)
+
+    # Telegram mesaj sınırı / sel baskını önlemi: çalıştırma başına en fazla 25 ilan
+    deferred = 0
+    if len(new_posts) > 25:
+        deferred = len(new_posts) - 25
+        new_posts = new_posts[:25]
+
     run_at = now_iso()
     stats = {
         "run_at": run_at,
         "total_found": len(all_posts),
         "matched": len(matched),
         "new": len(new_posts),
+        "deferred": deferred,
         "per_source": per_source,
     }
 
@@ -223,8 +257,8 @@ def main() -> int:
             send_error = f"{e.__class__.__name__}: {e}"
             print(f"Telegram gönderim hatası: {send_error}", file=sys.stderr)
 
-    # Update state only if send succeeded (so we don't lose unseen items on notify failure)
-    if send_ok and only_new:
+    # Update state only if actually sent (dry run / hata durumunda ilanlar "yeni" kalır)
+    if send_ok and not dry_run and only_new:
         seen = list(dict.fromkeys((state.get("seen_ids") or []) + [p["id"] for p in new_posts]))
         # cap to avoid unbounded growth
         state["seen_ids"] = seen[-5000:]
