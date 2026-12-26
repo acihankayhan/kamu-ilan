@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -9,8 +10,17 @@ from typing import Any
 import requests
 
 from sources.common import JobPosting, contains_any, detect_city, extract_p94_info, fold_tr, now_iso, summarize_requirements
+from sources.details import build_card
 from sources import kariyerkapisi, ilan_gov_tr, kamuilan, iskur, resmigazete, yerelyonetimler
-from notify_telegram import build_summary_message, send_message
+from notify_telegram import build_card_messages, send_message
+
+# Emoji/TÃ¼rkÃ§e karakterlerin her ortamda (Windows konsolu dahil) sorunsuz yazÄ±lmasÄ±
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "config.json"
@@ -60,7 +70,7 @@ def load_state() -> dict[str, Any]:
 def is_p94_only_match(post: JobPosting, max_min_score: float) -> tuple[bool, str]:
     """Return (match, reason_if_rejected). Rule B: only P94, min_score <= max_min_score."""
     # Gather text to detect p94 when source didn't parse it
-    blob = " ".join([
+    blob = "\n".join([
         post.title or "",
         post.organization or "",
         post.city or "",
@@ -138,25 +148,6 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
     if proxy_url:
         session.proxies.update({"http": proxy_url, "https": proxy_url})
         print("Proxy kullanÄ±lÄ±yor (TÃ¼rkiye Ã§Ä±kÄ±ÅŸÄ±).")
-        # Gecici tanilama (proxy ile cikis ve ana sayfa durumu)
-        from urllib.parse import urlparse
-        p = urlparse(proxy_url)
-        print(f"[diag] proxy host={p.hostname} port={p.port} user={bool(p.username)} pass={bool(p.password)}")
-        print("[diag] env proxy keys:", [k for k in sorted(os.environ) if "PROXY" in k.upper()])
-        pr = {"http": proxy_url, "https": proxy_url}
-        for name, url, hdrs in [
-            ("ipify", "https://api.ipify.org", None),
-            ("kamuilan", "https://kamuilan.sbb.gov.tr/", kamuilan.DEFAULT_HEADERS),
-            ("kariyerkapisi", "https://api.kariyerkapisi.gov.tr/api/ilan/GetIseAlimPage", None),
-        ]:
-            try:
-                rr = requests.get(url, proxies=pr, headers=hdrs, timeout=20) if name != "kariyerkapisi" else requests.post(
-                    url, proxies=pr, headers=kariyerkapisi.DEFAULT_HEADERS,
-                    json={"krM_ID": 0, "searchText": "", "il": "0", "ilanTuru": "0"}, timeout=20,
-                )
-                print(f"[diag] {name} {rr.status_code} server={rr.headers.get('Server')} len={len(rr.content)}")
-            except Exception as e:
-                print(f"[diag] {name} FAIL {type(e).__name__}")
 
     all_posts: list[JobPosting] = []
     errors: list[str] = []
@@ -187,6 +178,87 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
     return list(uniq.values()), errors, per_source
 
 
+MONTHS_TR = {
+    "ocak": "01", "ÅŸubat": "02", "subat": "02", "mart": "03", "nisan": "04",
+    "mayÄ±s": "05", "mayis": "05", "haziran": "06", "temmuz": "07", "aÄŸustos": "08",
+    "agustos": "08", "eylÃ¼l": "09", "eylul": "09", "ekim": "10", "kasÄ±m": "11",
+    "kasim": "11", "aralÄ±k": "12", "aralik": "12",
+}
+ORG_STOP = {"ve", "ile", "bir", "the", "kamu", "kurumu", "genel", "bakanlÄ±ÄŸÄ±", "baÅŸkanlÄ±ÄŸÄ±"}
+
+
+def _end_date_key(text: str) -> str:
+    """Son baÅŸvuru tarihini GG.AA biÃ§iminde normalize eder."""
+    t = fold_tr(text or "")
+    iso = re.findall(r"(\d{4})-(\d{2})-(\d{2})", t)
+    if iso:
+        y, m, d = iso[-1]
+        return f"{d}.{m}"
+    dmy = re.findall(r"\b(\d{1,2})[./](\d{1,2})[./](\d{2,4})\b", t)
+    if dmy:
+        d, m, _ = dmy[-1]
+        return f"{int(d):02d}.{int(m):02d}"
+    dm = re.findall(r"\b(\d{1,2})\s+([a-z]+)", t)
+    dates = []
+    for d, mon in dm:
+        if mon in MONTHS_TR and 1 <= int(d) <= 31:
+            dates.append(f"{int(d):02d}.{MONTHS_TR[mon]}")
+    return dates[-1] if dates else ""
+
+
+def _single_count(text: str) -> str:
+    m = re.fullmatch(r"\s*(\d{1,4})\s*kiÅŸi\s*", fold_tr(text or ""))
+    return m.group(1) if m else ""
+
+
+def _title_tokens(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼0-9]{4,}", fold_tr(text or "")) if w not in ORG_STOP}
+
+
+def dedupe_cross_source(posts: list[dict[str, Any]], cities: list[str] | None = None) -> list[dict[str, Any]]:
+    """AynÄ± ilanÄ± birden fazla kaynaktan gelirse tek bir kart olarak gÃ¶sterir."""
+    unique: list[dict[str, Any]] = []
+    for p in posts:
+        card = build_card(p, cities)
+        city = fold_tr(card["sehir"]).replace(" (il)", "")
+        date = _end_date_key(card["son_basvuru"])
+        count = _single_count(card["adet"])
+        org_words = [w for w in re.findall(r"[a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼0-9]{3,}", fold_tr(card["kurum"])) if w not in ORG_STOP]
+        org_core = " ".join(org_words[:2])
+        p_tokens = _title_tokens(p.get("title") or "")
+        dup = False
+        for q in unique:
+            qc = q["_card"]
+            q_city = fold_tr(qc["sehir"]).replace(" (il)", "")
+            q_date = _end_date_key(qc["son_basvuru"])
+            q_count = _single_count(qc["adet"])
+            if city != q_city:
+                continue
+            # Tarih yoksa eÅŸleÅŸtirme yapma (yanlÄ±ÅŸ birleÅŸtirme riski)
+            if not date or not q_date or date != q_date:
+                continue
+            if count and q_count and count != q_count:
+                continue
+            q_words = [w for w in re.findall(r"[a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼0-9]{3,}", fold_tr(qc["kurum"])) if w not in ORG_STOP]
+            q_org = " ".join(q_words[:2])
+            if org_core == q_org or (org_core and q_org and (org_core.startswith(q_org) or q_org.startswith(org_core))):
+                dup = True
+                break
+            q_tokens = _title_tokens(q.get("title") or "")
+            if p_tokens and q_tokens:
+                overlap = len(p_tokens & q_tokens) / min(len(p_tokens), len(q_tokens))
+                if overlap >= 0.6:
+                    dup = True
+                    break
+        if dup:
+            continue
+        p["_card"] = card
+        unique.append(p)
+    for p in unique:
+        p.pop("_card", None)
+    return unique
+
+
 def select_new(posts: list[dict[str, Any]], state: dict[str, Any]) -> list[dict[str, Any]]:
     seen = set(state.get("seen_ids", []))
     new_posts = [p for p in posts if p.get("id") not in seen]
@@ -207,6 +279,9 @@ def main() -> int:
             matched.append(p.to_dict())
         else:
             rejected_reasons[reason] = rejected_reasons.get(reason, 0) + 1
+
+    # AynÄ± ilan birden fazla kaynakta varsa tek mesaj gÃ¶nder
+    matched = dedupe_cross_source(matched, config.get("filters", {}).get("cities", []))
 
     only_new = bool(config.get("notification", {}).get("only_new", True))
     new_posts = select_new(matched, state) if only_new else matched
@@ -258,38 +333,47 @@ def main() -> int:
     # Console log (useful for Actions logs)
     print(json.dumps({"stats": stats, "rejected_reasons": rejected_reasons, "error_count": len(errors)}, ensure_ascii=False))
 
-    # Build and send Telegram message
-    message = build_summary_message(new_posts, errors, stats)
+    # Her ilan iÃ§in kÄ±sa Telegram kartÄ± hazÄ±rla
+    messages = build_card_messages(new_posts, errors, stats, cities)
 
     dry_run = os.environ.get("DRY_RUN", "").lower() in {"1", "true", "yes"}
     send_ok = False
-    send_error = None
+    sent_ids: list[str] = []
     if dry_run:
         print("DRY_RUN=1 -> Telegram gÃ¶nderimi atlandÄ±.")
-        print(message)
+        for msg in messages:
+            print(msg)
+            print("---")
         send_ok = True
     else:
-        try:
-            send_message(message)
-            send_ok = True
-            print("Telegram bildirimi gÃ¶nderildi.")
-        except Exception as e:
-            send_error = f"{e.__class__.__name__}: {e}"
-            print(f"Telegram gÃ¶nderim hatasÄ±: {send_error}", file=sys.stderr)
+        import time
 
-    # Update state only if actually sent (dry run / hata durumunda ilanlar "yeni" kalÄ±r)
-    if send_ok and not dry_run and only_new:
-        seen = list(dict.fromkeys((state.get("seen_ids") or []) + [p["id"] for p in new_posts]))
-        # cap to avoid unbounded growth
+        # Mesaj sÄ±rasÄ±: baÅŸlÄ±k (varsa), ilan kartlarÄ±, son notlar
+        header_count = 1 if len(new_posts) > 1 else 0
+        for idx, msg in enumerate(messages):
+            try:
+                if idx:
+                    time.sleep(0.4)
+                send_message(msg)
+                if header_count <= idx < header_count + len(new_posts):
+                    sent_ids.append(new_posts[idx - header_count]["id"])
+                send_ok = True
+            except Exception as e:
+                print(f"Telegram gÃ¶nderim hatasÄ± (mesaj {idx + 1}): {e}", file=sys.stderr)
+        print(f"Telegram bildirimi gÃ¶nderildi ({len(sent_ids)}/{len(new_posts)} ilan).")
+
+    # YalnÄ±zca gerÃ§ekten gÃ¶nderilen ilanlar "gÃ¶rÃ¼ldÃ¼" sayÄ±lÄ±r (tekrar gÃ¶nderim olmaz)
+    if not dry_run and only_new and sent_ids:
+        seen = list(dict.fromkeys((state.get("seen_ids") or []) + sent_ids))
         state["seen_ids"] = seen[-5000:]
     state["last_run"] = run_at
-    state["last_sent_count"] = len(new_posts)
+    state["last_sent_count"] = len(sent_ids)
     state["last_stats"] = stats
     state["last_errors"] = errors[:50]
     save_json(STATE_PATH, state)
 
-    # Exit non-zero on send failure so Actions shows failure (but state was saved safely above)
-    if not send_ok:
+    # Bir mesaj bile baÅŸarÄ±sÄ±z olduysa Actions'ta hata gÃ¶rÃ¼nsÃ¼n
+    if not send_ok or (not dry_run and len(sent_ids) < len(new_posts)):
         return 2
     return 0
 
