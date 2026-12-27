@@ -1,4 +1,4 @@
-# NOTIFY_V20261227_ASCII_OK
+# NOTIFY_V20261227_CARD_ASCII_OK
 from __future__ import annotations
 
 import os
@@ -137,37 +137,45 @@ def _remaining_label(deadline: str, today: date | None = None) -> str:
     return f"{left} g\u00fcn kald\u0131"
 
 
+def format_deadline_reminder_messages(
+    active_old_posts: list[dict[str, Any]],
+    cities: list[str] | None = None,
+    today: date | None = None,
+) -> list[str]:
+    """Aktif eski ilanlar i in yeni ilanlarla ayn  bilgi kart  (en yak  n once)."""
+    today = today or _today_tr()
+    rows: list[tuple[int, dict[str, Any]]] = []
+    for p in active_old_posts:
+        c = build_card(p, cities)
+        left = days_left(c["son_basvuru"], today)
+        if left is None or left < 0:
+            continue
+        rows.append((left, p))
+    rows.sort(key=lambda x: x[0])
+    return [
+        format_card(p, i, cities, header=f"\u23f3 Aktif \u0130lan #{i}")
+        for i, (_, p) in enumerate(rows, 1)
+    ]
+
+
 def format_deadline_reminder(
     active_old_posts: list[dict[str, Any]],
     cities: list[str] | None = None,
     today: date | None = None,
 ) -> str:
-    """Daha  nce bildirilmi  ama s resi devam eden ilanlar n g n say s  listesi."""
-    today = today or _today_tr()
-    rows: list[tuple[int, str]] = []
-    for p in active_old_posts:
-        c = build_card(p, cities)
-        label = _remaining_label(c["son_basvuru"], today)
-        if not label:
-            continue
-        left = days_left(c["son_basvuru"], today) or 0
-        name = c["kurum"]
-        if name == "Belediye / Kamu Kurumu":
-            name = normalize_text((p.get("title") or "")[:55])
-        line = f"\u2022 {name} ({c['sehir']}): {label}"
-        if c["link"]:
-            line += f" \u2014 {c['link']}"
-        rows.append((left, line))
-    if not rows:
-        return ""
-    rows.sort(key=lambda x: x[0])
-    return "\u23f3 Aktif ilanlar\u0131n son g\u00fcnleri:\n" + "\n".join(line for _, line in rows)
+    """Eski aray z (uyumluluk i in)."""
+    return "\n---\n".join(format_deadline_reminder_messages(active_old_posts, cities, today))
 
 
-def format_card(p: dict[str, Any], index: int = 1, cities: list[str] | None = None) -> str:
+def format_card(
+    p: dict[str, Any],
+    index: int = 1,
+    cities: list[str] | None = None,
+    header: str | None = None,
+) -> str:
     """ lan ba  na k sa, sade Telegram kart ."""
     c = build_card(p, cities)
-    lines = [f"\U0001f4cc Yeni \u0130lan #{index}" if index else "\U0001f4cc Yeni \u0130lan", ""]
+    lines = [header or (f"\U0001f4cc Yeni \u0130lan #{index}" if index else "\U0001f4cc Yeni \u0130lan"), ""]
     lines.append(f"\U0001f3db Kurum: {c['kurum']}")
     lines.append(f"\U0001f465 Al\u0131m: {c['adet']}")
     lines.append(f"\U0001f4c4 T\u00fcr: {c['tur']}")
@@ -205,9 +213,7 @@ def build_card_messages(
     else:
         messages.append("Bug\u00fcn kriterlere uyan yeni ilan yok.")
 
-    reminder = format_deadline_reminder(active_old_posts or [], cities)
-    if reminder:
-        messages.append(reminder)
+    messages.extend(format_deadline_reminder_messages(active_old_posts or [], cities))
 
     if errors:
         messages.append("\u26a0\ufe0f Baz\u0131 kaynaklara \u015fu an ula\u015f\u0131lamad\u0131. Detay: Actions logu.")
