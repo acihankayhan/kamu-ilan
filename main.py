@@ -1,3 +1,4 @@
+# MAIN_V20261227_MODE_ASCII_OK
 from __future__ import annotations
 
 import json
@@ -12,9 +13,9 @@ import requests
 from sources.common import JobPosting, contains_any, detect_city, extract_p94_info, fold_tr, now_iso, summarize_requirements
 from sources.details import build_card
 from sources import kariyerkapisi, ilan_gov_tr, kamuilan, iskur, resmigazete, yerelyonetimler
-from notify_telegram import build_card_messages, send_message
+from notify_telegram import build_card_messages, format_deadline_reminder, send_message
 
-# Emoji/Türkçe karakterlerin her ortamda (Windows konsolu dahil) sorunsuz yazılması
+# Emoji/T rk e karakterlerin her ortamda (Windows konsolu dahil) sorunsuz yaz lmas
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         try:
@@ -87,7 +88,7 @@ def is_p94_only_match(post: JobPosting, max_min_score: float) -> tuple[bool, str
 
     # Strict rule: only P94
     if kpss_type != "P94":
-        return False, "P94 dışı/tespit edilemedi"
+        return False, "P94 d\u0131\u015f\u0131/tespit edilemedi"
 
     # If score exists, enforce threshold
     if min_score is not None and min_score > max_min_score:
@@ -118,14 +119,14 @@ def matches_filters(post: JobPosting, config: dict[str, Any]) -> tuple[bool, str
         if not city:
             # try direct contains any city
             if not contains_any(blob, cities):
-                return False, "şehir eşleşmedi"
+                return False, "\u015fehir e\u015fle\u015fmedi"
         else:
             # normalize ok
             pass
 
     # Keyword filter
     if keywords and not contains_any(blob, keywords):
-        return False, "anahtar kelime eşleşmedi"
+        return False, "anahtar kelime e\u015fle\u015fmedi"
 
     # KPSS P94 rule B
     ok, reason = is_p94_only_match(post, max_min_score)
@@ -143,11 +144,11 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
     session.headers.update({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) kamu-ilan-takip/1.0"
     })
-    # İsteğe bağlı Türkiye çıkışlı proxy (GitHub Secret: PROXY_URL)
+    #  ste e ba l  T rkiye   k  l  proxy (GitHub Secret: PROXY_URL)
     proxy_url = os.environ.get("PROXY_URL", "").strip()
     if proxy_url:
         session.proxies.update({"http": proxy_url, "https": proxy_url})
-        print("Proxy kullanılıyor (Türkiye çıkışı).")
+        print("Proxy kullan\u0131l\u0131yor (T\u00fcrkiye \u00e7\u0131k\u0131\u015f\u0131).")
 
     all_posts: list[JobPosting] = []
     errors: list[str] = []
@@ -159,7 +160,7 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
             continue
         mod = SOURCE_MODULES.get(name)
         if not mod:
-            errors.append(f"Bilinmeyen kaynak modülü: {name}")
+            errors.append(f"Bilinmeyen kaynak mod\u00fcl\u00fc: {name}")
             continue
         try:
             posts, src_errors = mod.fetch(config, session)
@@ -179,16 +180,16 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
 
 
 MONTHS_TR = {
-    "ocak": "01", "şubat": "02", "subat": "02", "mart": "03", "nisan": "04",
-    "mayıs": "05", "mayis": "05", "haziran": "06", "temmuz": "07", "ağustos": "08",
-    "agustos": "08", "eylül": "09", "eylul": "09", "ekim": "10", "kasım": "11",
-    "kasim": "11", "aralık": "12", "aralik": "12",
+    "ocak": "01", "\u015fubat": "02", "subat": "02", "mart": "03", "nisan": "04",
+    "may\u0131s": "05", "mayis": "05", "haziran": "06", "temmuz": "07", "a\u011fustos": "08",
+    "agustos": "08", "eyl\u00fcl": "09", "eylul": "09", "ekim": "10", "kas\u0131m": "11",
+    "kasim": "11", "aral\u0131k": "12", "aralik": "12",
 }
-ORG_STOP = {"ve", "ile", "bir", "the", "kamu", "kurumu", "genel", "bakanlığı", "başkanlığı"}
+ORG_STOP = {"ve", "ile", "bir", "the", "kamu", "kurumu", "genel", "bakanl\u0131\u011f\u0131", "ba\u015fkanl\u0131\u011f\u0131"}
 
 
 def _end_date_key(text: str) -> str:
-    """Son başvuru tarihini GG.AA biçiminde normalize eder."""
+    """Son ba vuru tarihini GG.AA bi iminde normalize eder."""
     t = fold_tr(text or "")
     iso = re.findall(r"(\d{4})-(\d{2})-(\d{2})", t)
     if iso:
@@ -207,23 +208,23 @@ def _end_date_key(text: str) -> str:
 
 
 def _single_count(text: str) -> str:
-    m = re.fullmatch(r"\s*(\d{1,4})\s*kişi\s*", fold_tr(text or ""))
+    m = re.fullmatch(r"\s*(\d{1,4})\s*ki\u015fi\s*", fold_tr(text or ""))
     return m.group(1) if m else ""
 
 
 def _title_tokens(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-zçğıöşü0-9]{4,}", fold_tr(text or "")) if w not in ORG_STOP}
+    return {w for w in re.findall(r"[a-z\u00e7\u011f\u0131\u00f6\u015f\u00fc0-9]{4,}", fold_tr(text or "")) if w not in ORG_STOP}
 
 
 def dedupe_cross_source(posts: list[dict[str, Any]], cities: list[str] | None = None) -> list[dict[str, Any]]:
-    """Aynı ilanı birden fazla kaynaktan gelirse tek bir kart olarak gösterir."""
+    """Ayn  ilan  birden fazla kaynaktan gelirse tek bir kart olarak g sterir."""
     unique: list[dict[str, Any]] = []
     for p in posts:
         card = build_card(p, cities)
         city = fold_tr(card["sehir"]).replace(" (il)", "")
         date = _end_date_key(card["son_basvuru"])
         count = _single_count(card["adet"])
-        org_words = [w for w in re.findall(r"[a-zçğıöşü0-9]{3,}", fold_tr(card["kurum"])) if w not in ORG_STOP]
+        org_words = [w for w in re.findall(r"[a-z\u00e7\u011f\u0131\u00f6\u015f\u00fc0-9]{3,}", fold_tr(card["kurum"])) if w not in ORG_STOP]
         org_core = " ".join(org_words[:2])
         p_tokens = _title_tokens(p.get("title") or "")
         dup = False
@@ -234,12 +235,12 @@ def dedupe_cross_source(posts: list[dict[str, Any]], cities: list[str] | None = 
             q_count = _single_count(qc["adet"])
             if city != q_city:
                 continue
-            # Tarih yoksa eşleştirme yapma (yanlış birleştirme riski)
+            # Tarih yoksa e le tirme yapma (yanl   birle tirme riski)
             if not date or not q_date or date != q_date:
                 continue
             if count and q_count and count != q_count:
                 continue
-            q_words = [w for w in re.findall(r"[a-zçğıöşü0-9]{3,}", fold_tr(qc["kurum"])) if w not in ORG_STOP]
+            q_words = [w for w in re.findall(r"[a-z\u00e7\u011f\u0131\u00f6\u015f\u00fc0-9]{3,}", fold_tr(qc["kurum"])) if w not in ORG_STOP]
             q_org = " ".join(q_words[:2])
             if org_core == q_org or (org_core and q_org and (org_core.startswith(q_org) or q_org.startswith(org_core))):
                 dup = True
@@ -266,6 +267,9 @@ def select_new(posts: list[dict[str, Any]], state: dict[str, Any]) -> list[dict[
 
 
 def main() -> int:
+    run_mode = os.environ.get("RUN_MODE", "both").strip().lower()
+    if run_mode not in {"both", "new", "reminder"}:
+        run_mode = "both"
     config = load_config()
     state = load_state()
 
@@ -280,11 +284,19 @@ def main() -> int:
         else:
             rejected_reasons[reason] = rejected_reasons.get(reason, 0) + 1
 
-    # Aynı ilan birden fazla kaynakta varsa tek mesaj gönder
+    # Ayn  ilan birden fazla kaynakta varsa tek mesaj g nder
     matched = dedupe_cross_source(matched, config.get("filters", {}).get("cities", []))
 
     only_new = bool(config.get("notification", {}).get("only_new", True))
+    seen_ids = set(state.get("seen_ids", []))
+    # Daha  nce g nderilmi  ama ba vurusu h l  a  k ilanlar (son g n hat rlatmas )
+    active_old_posts = [p for p in matched if p.get("id") in seen_ids] if only_new else []
     new_posts = select_new(matched, state) if only_new else matched
+
+    if run_mode == "new":
+        active_old_posts = []
+    elif run_mode == "reminder":
+        new_posts = []
 
     # sort: deadline/city/title for stable output
     def sort_key(x: dict[str, Any]):
@@ -292,7 +304,7 @@ def main() -> int:
     new_posts.sort(key=sort_key)
     matched.sort(key=sort_key)
 
-    # Detay özetlerini ekle (özel şartlar, KPSS, eğitim, kontenjan, başvuru)
+    # Detay  zetlerini ekle ( zel  artlar, KPSS, e itim, kontenjan, ba vuru)
     cities = config.get("filters", {}).get("cities", [])
     def ensure_summary(p: dict[str, Any]) -> None:
         extra = p.get("extra") or {}
@@ -303,9 +315,9 @@ def main() -> int:
         if len(scores) > 1:
             limit = config.get("filters", {}).get("kpss", {}).get("max_min_score", 62.17696)
             over = [s for s in scores if s > limit]
-            note = "P94 taban puanları: " + ", ".join(str(s) for s in scores)
+            note = "P94 taban puanlar\u0131: " + ", ".join(str(s) for s in scores)
             if over:
-                note += f" (DİKKAT: {', '.join(str(s) for s in over)} > puanınız)"
+                note += f" (D\u0130KKAT: {', '.join(str(s) for s in over)} > puan\u0131n\u0131z)"
             summary.insert(0, note)
         p["summary"] = summary[:10]
 
@@ -314,7 +326,7 @@ def main() -> int:
     for p in new_posts:
         ensure_summary(p)
 
-    # Telegram mesaj sınırı / sel baskını önlemi: çalıştırma başına en fazla 25 ilan
+    # Telegram mesaj s n r  / sel bask n   nlemi:  al  t rma ba  na en fazla 25 ilan
     deferred = 0
     if len(new_posts) > 25:
         deferred = len(new_posts) - 25
@@ -333,14 +345,20 @@ def main() -> int:
     # Console log (useful for Actions logs)
     print(json.dumps({"stats": stats, "rejected_reasons": rejected_reasons, "error_count": len(errors)}, ensure_ascii=False))
 
-    # Her ilan için kısa Telegram kartı hazırla
-    messages = build_card_messages(new_posts, errors, stats, cities)
+    # Her ilan i in k sa Telegram kart  + aktif eski ilanlar n son g n listesi
+    if run_mode == "reminder":
+        messages = [
+            m for m in build_card_messages([], errors, stats, cities, active_old_posts)
+            if m != "Bug\u00fcn kriterlere uyan yeni ilan yok."
+        ]
+    else:
+        messages = build_card_messages(new_posts, errors, stats, cities, active_old_posts)
 
     dry_run = os.environ.get("DRY_RUN", "").lower() in {"1", "true", "yes"}
     send_ok = False
     sent_ids: list[str] = []
     if dry_run:
-        print("DRY_RUN=1 -> Telegram gönderimi atlandı.")
+        print("DRY_RUN=1 -> Telegram g\u00f6nderimi atland\u0131.")
         for msg in messages:
             print(msg)
             print("---")
@@ -348,7 +366,7 @@ def main() -> int:
     else:
         import time
 
-        # Mesaj sırası: başlık (varsa), ilan kartları, son notlar
+        # Mesaj s ras : ba l k (varsa), ilan kartlar , son notlar
         header_count = 1 if len(new_posts) > 1 else 0
         for idx, msg in enumerate(messages):
             try:
@@ -359,20 +377,21 @@ def main() -> int:
                     sent_ids.append(new_posts[idx - header_count]["id"])
                 send_ok = True
             except Exception as e:
-                print(f"Telegram gönderim hatası (mesaj {idx + 1}): {e}", file=sys.stderr)
-        print(f"Telegram bildirimi gönderildi ({len(sent_ids)}/{len(new_posts)} ilan).")
+                print(f"Telegram g\u00f6nderim hatas\u0131 (mesaj {idx + 1}): {e}", file=sys.stderr)
+        print(f"Telegram bildirimi g\u00f6nderildi ({len(sent_ids)}/{len(new_posts)} ilan).")
 
-    # Yalnızca gerçekten gönderilen ilanlar "görüldü" sayılır (tekrar gönderim olmaz)
-    if not dry_run and only_new and sent_ids:
-        seen = list(dict.fromkeys((state.get("seen_ids") or []) + sent_ids))
-        state["seen_ids"] = seen[-5000:]
-    state["last_run"] = run_at
-    state["last_sent_count"] = len(sent_ids)
-    state["last_stats"] = stats
-    state["last_errors"] = errors[:50]
-    save_json(STATE_PATH, state)
+    # Yaln zca ger ekten g nderilen ilanlar "g r ld " say l r (tekrar g nderim olmaz)
+    if run_mode != "reminder":
+        if not dry_run and only_new and sent_ids:
+            seen = list(dict.fromkeys((state.get("seen_ids") or []) + sent_ids))
+            state["seen_ids"] = seen[-5000:]
+        state["last_run"] = run_at
+        state["last_sent_count"] = len(sent_ids)
+        state["last_stats"] = stats
+        state["last_errors"] = errors[:50]
+        save_json(STATE_PATH, state)
 
-    # Bir mesaj bile başarısız olduysa Actions'ta hata görünsün
+    # Bir mesaj bile ba ar s z olduysa Actions'ta hata g r ns n
     if not send_ok or (not dry_run and len(sent_ids) < len(new_posts)):
         return 2
     return 0
