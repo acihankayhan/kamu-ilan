@@ -1,0 +1,91 @@
+name: VPS Sure Hatirlaticisi
+
+on:
+  schedule:
+    # 13:00 Europe/Istanbul = 10:00 UTC (TR UTC+3, yil boyu)
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Telegram gondermeden test calistir (DRY_RUN=1)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kamu-ilan-takip
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check VPS expiry and notify
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '0' }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.parse
+          import urllib.request
+          from datetime import date, datetime, timedelta, timezone
+
+          if hasattr(sys.stdout, "reconfigure"):
+              sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+          cfg = json.load(open("config.json", encoding="utf-8"))
+          expiry_str = str(cfg.get("vps_expiry") or "").strip()
+          window = int(cfg.get("vps_reminder_days", 7))
+          dry = os.environ.get("DRY_RUN", "").lower() in {"1", "true", "yes"}
+          today = datetime.now(timezone(timedelta(hours=3))).date()
+          if not expiry_str:
+              print("vps_expiry bos -> hatirlama atlandi.")
+              sys.exit(0)
+          expiry = date.fromisoformat(expiry_str)
+          left = (expiry - today).days
+          if left < 0 or left > window:
+              print("VPS bitisine %s gun kald -> hatirlama gerekmiyor." % left)
+              sys.exit(0)
+          if left == 0:
+              label = "Bug\u00fcn bitiyor"
+          elif left == 1:
+              label = "Son 1 g\u00fcn kald\u0131"
+          else:
+              label = "%s g\u00fcn kald\u0131" % left
+          text = (
+              "\u23f0 VPS s\u00fcresi: %s (%s).\n" % (label, expiry_str)
+              + "S\u00fcreyi uzatmazsan proxy ve ilan taramas\u0131 durur.\n"
+              + "Uzatt\u0131ysan config.json i\u00e7indeki vps_expiry tarihini g\u00fcncelle."
+          )
+          print(text)
+          if dry:
+              print("DRY_RUN -> Telegram g\u00f6nderimi atland\u0131.")
+              sys.exit(0)
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+          if not token or not chat:
+              raise SystemExit("Telegram secret eksik.")
+          url = "https://api.telegram.org/bot%s/sendMessage" % token
+          data = urllib.parse.urlencode(
+              {"chat_id": chat, "text": text, "disable_web_page_preview": "1"}
+          ).encode("utf-8")
+          req = urllib.request.Request(url, data=data, method="POST")
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              body = resp.read().decode("utf-8")
+          if '"ok":true' not in body.replace(" ", ""):
+              raise SystemExit("Telegram hatas\u0131: %s" % body[:200])
+          print("Telegram hat\u0131rlatmas\u0131 g\u00f6nderildi.")
+          PY
