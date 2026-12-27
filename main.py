@@ -14,7 +14,7 @@ from sources.details import build_card
 from sources import kariyerkapisi, ilan_gov_tr, kamuilan, iskur, resmigazete, yerelyonetimler
 from notify_telegram import build_card_messages, send_message
 
-# Emoji/TÃ¼rkÃ§e karakterlerin her ortamda (Windows konsolu dahil) sorunsuz yazÄ±lmasÄ±
+# Emoji/Türkçe karakterlerin her ortamda (Windows konsolu dahil) sorunsuz yazılması
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
         try:
@@ -87,7 +87,7 @@ def is_p94_only_match(post: JobPosting, max_min_score: float) -> tuple[bool, str
 
     # Strict rule: only P94
     if kpss_type != "P94":
-        return False, "P94 dÄ±ÅŸÄ±/tespit edilemedi"
+        return False, "P94 dışı/tespit edilemedi"
 
     # If score exists, enforce threshold
     if min_score is not None and min_score > max_min_score:
@@ -118,14 +118,14 @@ def matches_filters(post: JobPosting, config: dict[str, Any]) -> tuple[bool, str
         if not city:
             # try direct contains any city
             if not contains_any(blob, cities):
-                return False, "ÅŸehir eÅŸleÅŸmedi"
+                return False, "şehir eşleşmedi"
         else:
             # normalize ok
             pass
 
     # Keyword filter
     if keywords and not contains_any(blob, keywords):
-        return False, "anahtar kelime eÅŸleÅŸmedi"
+        return False, "anahtar kelime eşleşmedi"
 
     # KPSS P94 rule B
     ok, reason = is_p94_only_match(post, max_min_score)
@@ -143,11 +143,11 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
     session.headers.update({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) kamu-ilan-takip/1.0"
     })
-    # Ä°steÄŸe baÄŸlÄ± TÃ¼rkiye Ã§Ä±kÄ±ÅŸlÄ± proxy (GitHub Secret: PROXY_URL)
+    # İsteğe bağlı Türkiye çıkışlı proxy (GitHub Secret: PROXY_URL)
     proxy_url = os.environ.get("PROXY_URL", "").strip()
     if proxy_url:
         session.proxies.update({"http": proxy_url, "https": proxy_url})
-        print("Proxy kullanÄ±lÄ±yor (TÃ¼rkiye Ã§Ä±kÄ±ÅŸÄ±).")
+        print("Proxy kullanılıyor (Türkiye çıkışı).")
 
     all_posts: list[JobPosting] = []
     errors: list[str] = []
@@ -159,7 +159,7 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
             continue
         mod = SOURCE_MODULES.get(name)
         if not mod:
-            errors.append(f"Bilinmeyen kaynak modÃ¼lÃ¼: {name}")
+            errors.append(f"Bilinmeyen kaynak modülü: {name}")
             continue
         try:
             posts, src_errors = mod.fetch(config, session)
@@ -179,16 +179,16 @@ def collect_all(config: dict[str, Any]) -> tuple[list[JobPosting], list[str], di
 
 
 MONTHS_TR = {
-    "ocak": "01", "ÅŸubat": "02", "subat": "02", "mart": "03", "nisan": "04",
-    "mayÄ±s": "05", "mayis": "05", "haziran": "06", "temmuz": "07", "aÄŸustos": "08",
-    "agustos": "08", "eylÃ¼l": "09", "eylul": "09", "ekim": "10", "kasÄ±m": "11",
-    "kasim": "11", "aralÄ±k": "12", "aralik": "12",
+    "ocak": "01", "şubat": "02", "subat": "02", "mart": "03", "nisan": "04",
+    "mayıs": "05", "mayis": "05", "haziran": "06", "temmuz": "07", "ağustos": "08",
+    "agustos": "08", "eylül": "09", "eylul": "09", "ekim": "10", "kasım": "11",
+    "kasim": "11", "aralık": "12", "aralik": "12",
 }
-ORG_STOP = {"ve", "ile", "bir", "the", "kamu", "kurumu", "genel", "bakanlÄ±ÄŸÄ±", "baÅŸkanlÄ±ÄŸÄ±"}
+ORG_STOP = {"ve", "ile", "bir", "the", "kamu", "kurumu", "genel", "bakanlığı", "başkanlığı"}
 
 
 def _end_date_key(text: str) -> str:
-    """Son baÅŸvuru tarihini GG.AA biÃ§iminde normalize eder."""
+    """Son başvuru tarihini GG.AA biçiminde normalize eder."""
     t = fold_tr(text or "")
     iso = re.findall(r"(\d{4})-(\d{2})-(\d{2})", t)
     if iso:
@@ -207,23 +207,23 @@ def _end_date_key(text: str) -> str:
 
 
 def _single_count(text: str) -> str:
-    m = re.fullmatch(r"\s*(\d{1,4})\s*kiÅŸi\s*", fold_tr(text or ""))
+    m = re.fullmatch(r"\s*(\d{1,4})\s*kişi\s*", fold_tr(text or ""))
     return m.group(1) if m else ""
 
 
 def _title_tokens(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼0-9]{4,}", fold_tr(text or "")) if w not in ORG_STOP}
+    return {w for w in re.findall(r"[a-zçğıöşü0-9]{4,}", fold_tr(text or "")) if w not in ORG_STOP}
 
 
 def dedupe_cross_source(posts: list[dict[str, Any]], cities: list[str] | None = None) -> list[dict[str, Any]]:
-    """AynÄ± ilanÄ± birden fazla kaynaktan gelirse tek bir kart olarak gÃ¶sterir."""
+    """Aynı ilanı birden fazla kaynaktan gelirse tek bir kart olarak gösterir."""
     unique: list[dict[str, Any]] = []
     for p in posts:
         card = build_card(p, cities)
         city = fold_tr(card["sehir"]).replace(" (il)", "")
         date = _end_date_key(card["son_basvuru"])
         count = _single_count(card["adet"])
-        org_words = [w for w in re.findall(r"[a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼0-9]{3,}", fold_tr(card["kurum"])) if w not in ORG_STOP]
+        org_words = [w for w in re.findall(r"[a-zçğıöşü0-9]{3,}", fold_tr(card["kurum"])) if w not in ORG_STOP]
         org_core = " ".join(org_words[:2])
         p_tokens = _title_tokens(p.get("title") or "")
         dup = False
@@ -234,12 +234,12 @@ def dedupe_cross_source(posts: list[dict[str, Any]], cities: list[str] | None = 
             q_count = _single_count(qc["adet"])
             if city != q_city:
                 continue
-            # Tarih yoksa eÅŸleÅŸtirme yapma (yanlÄ±ÅŸ birleÅŸtirme riski)
+            # Tarih yoksa eşleştirme yapma (yanlış birleştirme riski)
             if not date or not q_date or date != q_date:
                 continue
             if count and q_count and count != q_count:
                 continue
-            q_words = [w for w in re.findall(r"[a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼0-9]{3,}", fold_tr(qc["kurum"])) if w not in ORG_STOP]
+            q_words = [w for w in re.findall(r"[a-zçğıöşü0-9]{3,}", fold_tr(qc["kurum"])) if w not in ORG_STOP]
             q_org = " ".join(q_words[:2])
             if org_core == q_org or (org_core and q_org and (org_core.startswith(q_org) or q_org.startswith(org_core))):
                 dup = True
@@ -280,7 +280,7 @@ def main() -> int:
         else:
             rejected_reasons[reason] = rejected_reasons.get(reason, 0) + 1
 
-    # AynÄ± ilan birden fazla kaynakta varsa tek mesaj gÃ¶nder
+    # Aynı ilan birden fazla kaynakta varsa tek mesaj gönder
     matched = dedupe_cross_source(matched, config.get("filters", {}).get("cities", []))
 
     only_new = bool(config.get("notification", {}).get("only_new", True))
@@ -292,7 +292,7 @@ def main() -> int:
     new_posts.sort(key=sort_key)
     matched.sort(key=sort_key)
 
-    # Detay Ã¶zetlerini ekle (Ã¶zel ÅŸartlar, KPSS, eÄŸitim, kontenjan, baÅŸvuru)
+    # Detay özetlerini ekle (özel şartlar, KPSS, eğitim, kontenjan, başvuru)
     cities = config.get("filters", {}).get("cities", [])
     def ensure_summary(p: dict[str, Any]) -> None:
         extra = p.get("extra") or {}
@@ -303,9 +303,9 @@ def main() -> int:
         if len(scores) > 1:
             limit = config.get("filters", {}).get("kpss", {}).get("max_min_score", 62.17696)
             over = [s for s in scores if s > limit]
-            note = "P94 taban puanlarÄ±: " + ", ".join(str(s) for s in scores)
+            note = "P94 taban puanları: " + ", ".join(str(s) for s in scores)
             if over:
-                note += f" (DÄ°KKAT: {', '.join(str(s) for s in over)} > puanÄ±nÄ±z)"
+                note += f" (DİKKAT: {', '.join(str(s) for s in over)} > puanınız)"
             summary.insert(0, note)
         p["summary"] = summary[:10]
 
@@ -314,7 +314,7 @@ def main() -> int:
     for p in new_posts:
         ensure_summary(p)
 
-    # Telegram mesaj sÄ±nÄ±rÄ± / sel baskÄ±nÄ± Ã¶nlemi: Ã§alÄ±ÅŸtÄ±rma baÅŸÄ±na en fazla 25 ilan
+    # Telegram mesaj sınırı / sel baskını önlemi: çalıştırma başına en fazla 25 ilan
     deferred = 0
     if len(new_posts) > 25:
         deferred = len(new_posts) - 25
@@ -333,14 +333,14 @@ def main() -> int:
     # Console log (useful for Actions logs)
     print(json.dumps({"stats": stats, "rejected_reasons": rejected_reasons, "error_count": len(errors)}, ensure_ascii=False))
 
-    # Her ilan iÃ§in kÄ±sa Telegram kartÄ± hazÄ±rla
+    # Her ilan için kısa Telegram kartı hazırla
     messages = build_card_messages(new_posts, errors, stats, cities)
 
     dry_run = os.environ.get("DRY_RUN", "").lower() in {"1", "true", "yes"}
     send_ok = False
     sent_ids: list[str] = []
     if dry_run:
-        print("DRY_RUN=1 -> Telegram gÃ¶nderimi atlandÄ±.")
+        print("DRY_RUN=1 -> Telegram gönderimi atlandı.")
         for msg in messages:
             print(msg)
             print("---")
@@ -348,7 +348,7 @@ def main() -> int:
     else:
         import time
 
-        # Mesaj sÄ±rasÄ±: baÅŸlÄ±k (varsa), ilan kartlarÄ±, son notlar
+        # Mesaj sırası: başlık (varsa), ilan kartları, son notlar
         header_count = 1 if len(new_posts) > 1 else 0
         for idx, msg in enumerate(messages):
             try:
@@ -359,10 +359,10 @@ def main() -> int:
                     sent_ids.append(new_posts[idx - header_count]["id"])
                 send_ok = True
             except Exception as e:
-                print(f"Telegram gÃ¶nderim hatasÄ± (mesaj {idx + 1}): {e}", file=sys.stderr)
-        print(f"Telegram bildirimi gÃ¶nderildi ({len(sent_ids)}/{len(new_posts)} ilan).")
+                print(f"Telegram gönderim hatası (mesaj {idx + 1}): {e}", file=sys.stderr)
+        print(f"Telegram bildirimi gönderildi ({len(sent_ids)}/{len(new_posts)} ilan).")
 
-    # YalnÄ±zca gerÃ§ekten gÃ¶nderilen ilanlar "gÃ¶rÃ¼ldÃ¼" sayÄ±lÄ±r (tekrar gÃ¶nderim olmaz)
+    # Yalnızca gerçekten gönderilen ilanlar "görüldü" sayılır (tekrar gönderim olmaz)
     if not dry_run and only_new and sent_ids:
         seen = list(dict.fromkeys((state.get("seen_ids") or []) + sent_ids))
         state["seen_ids"] = seen[-5000:]
@@ -372,7 +372,7 @@ def main() -> int:
     state["last_errors"] = errors[:50]
     save_json(STATE_PATH, state)
 
-    # Bir mesaj bile baÅŸarÄ±sÄ±z olduysa Actions'ta hata gÃ¶rÃ¼nsÃ¼n
+    # Bir mesaj bile başarısız olduysa Actions'ta hata görünsün
     if not send_ok or (not dry_run and len(sent_ids) < len(new_posts)):
         return 2
     return 0
