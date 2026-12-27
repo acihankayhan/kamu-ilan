@@ -1,4 +1,4 @@
-"""Ä°lan detaylarÄ±ndan Telegram kartÄ± iÃ§in kÄ±sa, yapÄ±landÄ±rÄ±lmÄ±ÅŸ bilgi Ã§Ä±karÄ±r."""
+"""İlan detaylarından Telegram kartı için kısa, yapılandırılmış bilgi çıkarır."""
 from __future__ import annotations
 
 import re
@@ -7,94 +7,94 @@ from typing import Any
 from .common import detect_city, detect_employment_type, fold_tr, has_p94, normalize_text, tr_lower, tr_title
 
 SPECIFIC_PROFESSIONS = [
-    "makine teknisyeni", "endÃ¼striyel kalÄ±p", "makine teknolojisi",
-    "koruma ve gÃ¼venlik gÃ¶revlisi", "gÃ¼venlik gÃ¶revlisi",
-    "bÃ¼ro personeli", "bÃ¼ro memuru", "destek personeli",
-    "itfaiye eri", "zabÄ±ta memuru", "ÅŸofÃ¶r", "sÃ¼rÃ¼cÃ¼", "teknisyen",
-    "tekniker", "usta", "kaynakÃ§Ä±", "elektrikÃ§i", "tesisatÃ§Ä±",
-    "temizlik personeli", "aÅŸÃ§Ä±", "bekÃ§i", "mÃ¼hendis", "mimar",
-    "hemÅŸire", "Ã¶ÄŸretmen", "tabip", "doktor", "avukat", "muhasebeci",
-    "laborant", "ebe", "diyetisyen", "fizyoterapist", "tercÃ¼man",
-    "veri hazÄ±rlama", "bilgisayar operatÃ¶rÃ¼", "ÅŸef", "mÃ¼dÃ¼r",
+    "makine teknisyeni", "endüstriyel kalıp", "makine teknolojisi",
+    "koruma ve güvenlik görevlisi", "güvenlik görevlisi",
+    "büro personeli", "büro memuru", "destek personeli",
+    "itfaiye eri", "zabıta memuru", "şoför", "sürücü", "teknisyen",
+    "tekniker", "usta", "kaynakçı", "elektrikçi", "tesisatçı",
+    "temizlik personeli", "aşçı", "bekçi", "mühendis", "mimar",
+    "hemşire", "öğretmen", "tabip", "doktor", "avukat", "muhasebeci",
+    "laborant", "ebe", "diyetisyen", "fizyoterapist", "tercüman",
+    "veri hazırlama", "bilgisayar operatörü", "şef", "müdür",
 ]
-GENERIC_PROFESSIONS = ["memur", "personel", "iÅŸÃ§i"]
+GENERIC_PROFESSIONS = ["memur", "personel", "işçi"]
 
-# Uzun adlar Ã¶nce: belediye baÅŸkanlÄ±ÄŸÄ± -> belediye -> mÃ¼dÃ¼rlÃ¼ÄŸÃ¼ ...
+# Uzun adlar önce: belediye başkanlığı -> belediye -> müdürlüğü ...
 ORG_ENDINGS = [
-    r"bÃ¼yÃ¼kÅŸehir\s+belediye\s+baÅŸkanlÄ±ÄŸÄ±",
-    r"belediye\s+baÅŸkanlÄ±ÄŸÄ±",
-    r"genel\s+mÃ¼dÃ¼rlÃ¼ÄŸÃ¼",
-    r"rektÃ¶rlÃ¼ÄŸÃ¼",
-    r"baÅŸkanlÄ±ÄŸÄ±",
-    r"bakanlÄ±ÄŸÄ±",
-    r"Ã¼niversitesi",
+    r"büyükşehir\s+belediye\s+başkanlığı",
+    r"belediye\s+başkanlığı",
+    r"genel\s+müdürlüğü",
+    r"rektörlüğü",
+    r"başkanlığı",
+    r"bakanlığı",
+    r"üniversitesi",
     r"hastanesi",
-    r"valiliÄŸi",
-    r"kaymakamlÄ±ÄŸÄ±",
+    r"valiliği",
+    r"kaymakamlığı",
     r"belediyesi",
-    r"mÃ¼dÃ¼rlÃ¼ÄŸÃ¼",
+    r"müdürlüğü",
     r"kurumu",
     r"idaresi",
-    r"kÃ¼lliyesi",
-    r"teÅŸkilatÄ±",
+    r"külliyesi",
+    r"teşkilatı",
 ]
 GENERIC_ORG_WORDS = {
-    "kamu kurumu", "kamu", "kurum", "belediye", "valilik", "bakanlÄ±k",
-    "yerel yÃ¶netimler", "yerel yÃ¶netimler / belediye", "genel mÃ¼dÃ¼rlÃ¼k",
-    "sosyal gÃ¼venlik kurumu",  # metin iÃ§inde genel ÅŸart olarak geÃ§er
+    "kamu kurumu", "kamu", "kurum", "belediye", "valilik", "bakanlık",
+    "yerel yönetimler", "yerel yönetimler / belediye", "genel müdürlük",
+    "sosyal güvenlik kurumu",  # metin içinde genel şart olarak geçer
 }
 ORG_NOISE = (
-    "kanun", "emeklilik", "baÅŸvuru", "ÅŸart", "madde", "hÃ¼kÃ¼m", "aÅŸaÄŸÄ±da",
-    "arasÄ±nda", "gerekir", "yapÄ±lacaktÄ±r", "bulunmamak", "belge", "sÄ±nava",
-    "sÃ¶zleÅŸme", "istihdam", "kapsamÄ±nda", "yÃ¼rÃ¼rlÃ¼ÄŸe",
+    "kanun", "emeklilik", "başvuru", "şart", "madde", "hüküm", "aşağıda",
+    "arasında", "gerekir", "yapılacaktır", "bulunmamak", "belge", "sınava",
+    "sözleşme", "istihdam", "kapsamında", "yürürlüğe",
 )
 
 CONDITION_KEYWORDS = (
-    "mezun", "lise", "ortaÃ¶ÄŸretim", "Ã¶n lisans", "Ã¶nlisans", "lisans",
-    "ehliyet", "sÃ¼rÃ¼cÃ¼ belgesi", "deneyim", "tecrÃ¼be", "yaÅŸ", "sertifika",
-    "belge", "kpss", "p94", "asgari", "taban puan", "Ã¶zel ÅŸart",
-    "mesleki", "alanÄ±nda", "yeterlilik", "b sÄ±nÄ±fÄ±", "c sÄ±nÄ±fÄ±",
+    "mezun", "lise", "ortaöğretim", "ön lisans", "önlisans", "lisans",
+    "ehliyet", "sürücü belgesi", "deneyim", "tecrübe", "yaş", "sertifika",
+    "belge", "kpss", "p94", "asgari", "taban puan", "özel şart",
+    "mesleki", "alanında", "yeterlilik", "b sınıfı", "c sınıfı",
 )
 BOILERPLATE = (
-    "tÃ¼rk vatandaÅŸÄ±", "kamu haklarÄ±ndan", "adli sicil", "ceza kanunu",
-    "askerlik", "akÄ±l hastalÄ±ÄŸÄ±", "nÃ¼fus cÃ¼zdanÄ±", "biyometrik",
-    "noter onaylÄ±", "e-devlet", "fotoÄŸraf", "belgeleri ekleyecek",
-    "yÃ¶netmeliÄŸi", "maddesi", "karayollarÄ±", "baÅŸvuru genel",
-    "genel ve Ã¶zel ÅŸartlar", "Ã¶zel ÅŸartlarÄ±", "aÅŸaÄŸÄ±da belirtilen",
-    "ilan edilen", "sonuÃ§ belgesinin", "doÄŸrulama kodlu",
-    "baÅŸvurularÄ± kabul", "sÄ±nava Ã§aÄŸrÄ±lan", "baÅŸvuru tarihleri",
-    "Ã¶sysm kayÄ±tlarÄ±nÄ±n", "sÄ±nava girmeye hak", "kimlik numarasÄ±",
-    "yapÄ±lacaktÄ±r", "gerekmektedir", "tamamlanacaktÄ±r",
-    "sÃ¶zleÅŸmesi esaslarÄ±na", "tek taraflÄ±", "feshedil", "kariyer kapÄ±sÄ±",
-    "gÃ¼venlik soruÅŸturmasÄ±", "ihraÃ§ edilen", "mezuniyet notu",
-    "kavrama", "muhakeme", "deÄŸerlendirilir", "anayasa", "atatÃ¼rk",
-    "inkÄ±lÃ¢p", "inkilap", "baÅŸarÄ± puanÄ±",
+    "türk vatandaşı", "kamu haklarından", "adli sicil", "ceza kanunu",
+    "askerlik", "akıl hastalığı", "nüfus cüzdanı", "biyometrik",
+    "noter onaylı", "e-devlet", "fotoğraf", "belgeleri ekleyecek",
+    "yönetmeliği", "maddesi", "karayolları", "başvuru genel",
+    "genel ve özel şartlar", "özel şartları", "aşağıda belirtilen",
+    "ilan edilen", "sonuç belgesinin", "doğrulama kodlu",
+    "başvuruları kabul", "sınava çağrılan", "başvuru tarihleri",
+    "ösysm kayıtlarının", "sınava girmeye hak", "kimlik numarası",
+    "yapılacaktır", "gerekmektedir", "tamamlanacaktır",
+    "sözleşmesi esaslarına", "tek taraflı", "feshedil", "kariyer kapısı",
+    "güvenlik soruşturması", "ihraç edilen", "mezuniyet notu",
+    "kavrama", "muhakeme", "değerlendirilir", "anayasa", "atatürk",
+    "inkılâp", "inkilap", "başarı puanı",
 )
 CONCRETE_TOKENS = (
-    "mezun", "belgesi", "belgeye", "ehliyet", "deneyim", "tecrÃ¼be",
-    "yaÅŸ", "sertifika", "yeterlilik", "Ã¶ÄŸrenim", "programÄ±ndan",
-    "bÃ¶lÃ¼mÃ¼nden", "fakÃ¼ltelerin", "p94", "puan", "sÄ±nÄ±fÄ±",
+    "mezun", "belgesi", "belgeye", "ehliyet", "deneyim", "tecrübe",
+    "yaş", "sertifika", "yeterlilik", "öğrenim", "programından",
+    "bölümünden", "fakültelerin", "p94", "puan", "sınıfı",
 )
 
 
 def _org_from_line(line: str) -> str:
-    """Tek satÄ±rdan kurum adÄ± Ã§Ä±karÄ±r; gÃ¶vde cÃ¼mlelerindeki kurum adlarÄ±nÄ± reddeder."""
+    """Tek satırdan kurum adı çıkarır; gövde cümlelerindeki kurum adlarını reddeder."""
     low = tr_lower(line)
     if not low or any(noise in low for noise in ORG_NOISE):
         return ""
     for ending in ORG_ENDINGS:
         m = re.search(
-            r"([a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼0-9][a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼0-9\s\-'&/]{2,80}?\b" + ending + r")",
+            r"([a-zçğıöşü0-9][a-zçğıöşü0-9\s\-'&/]{2,80}?\b" + ending + r")",
             low,
         )
         if not m:
             continue
         name = normalize_text(m.group(1))
-        # SatÄ±rÄ±n bÃ¼yÃ¼k kÄ±smÄ± kurum adÄ± deÄŸilse (gÃ¶vde cÃ¼mlesi) alma
+        # Satırın büyük kısmı kurum adı değilse (gövde cümlesi) alma
         if len(line) > 95 and len(name) < len(line) * 0.55:
             continue
         name = re.sub(
-            r"\s+(ilk defa|atanmak|alÄ±m|ilanÄ±|iÃ§in|bÃ¼nyesinde|tarafÄ±ndan|alÄ±nacaktÄ±r).*$",
+            r"\s+(ilk defa|atanmak|alım|ilanı|için|bünyesinde|tarafından|alınacaktır).*$",
             "", name,
         )
         name = re.sub(r"^(kamu kurumu|kurum|belediye)\s+", "", name)
@@ -104,10 +104,10 @@ def _org_from_line(line: str) -> str:
 
 
 def extract_organization(title: str, org: str, description: str) -> str:
-    """BaÅŸlÄ±k veya ilan metninden gerÃ§ek kurum adÄ±nÄ± Ã§Ä±karÄ±r."""
-    # ResmÃ® Gazete / kamuilan biÃ§imi: "<KURUM> <N> SÃ–ZLEÅMELÄ° PERSONEL ALACAK"
+    """Başlık veya ilan metninden gerçek kurum adını çıkarır."""
+    # Resmî Gazete / kamuilan biçimi: "<KURUM> <N> SÖZLEŞMELİ PERSONEL ALACAK"
     alacak_pat = re.compile(
-        r"^(?:kamu kurumu\s+)?(.+?)\s+\d{1,4}\s+s[Ã¶o]zle[ÅŸs]meli\s+personel\s+alacak\b",
+        r"^(?:kamu kurumu\s+)?(.+?)\s+\d{1,4}\s+s[öo]zle[şs]meli\s+personel\s+alacak\b",
         re.I,
     )
     for src in [title or ""] + [ln for ln in (description or "").splitlines()[:3]]:
@@ -117,10 +117,10 @@ def extract_organization(title: str, org: str, description: str) -> str:
             if len(name) >= 6 and "kanun" not in name:
                 return tr_title(name)
 
-    # Ã–nce verilen kurum alanÄ±, sonra baÅŸlÄ±k, sonra ilk satÄ±rlar
+    # Önce verilen kurum alanı, sonra başlık, sonra ilk satırlar
     clean_org = normalize_text(org or "")
     if clean_org and tr_lower(clean_org) not in GENERIC_ORG_WORDS:
-        # "X - PERSONEL DAÄ°RESÄ°" gibi birleÅŸik adÄ± sadeleÅŸtir
+        # "X - PERSONEL DAİRESİ" gibi birleşik adı sadeleştir
         first = clean_org.split(" - ")[0]
         if len(first) >= 6:
             return tr_title(first)
@@ -137,7 +137,7 @@ def extract_organization(title: str, org: str, description: str) -> str:
 
 
 def _table_columns(text: str) -> tuple[list[str], list[list[str]]]:
-    """' | ' ile ayrÄ±lmÄ±ÅŸ DOCX/PDF tablo satÄ±rlarÄ±ndan baÅŸlÄ±k ve hÃ¼creleri okur."""
+    """' | ' ile ayrılmış DOCX/PDF tablo satırlarından başlık ve hücreleri okur."""
     rows = []
     for ln in (text or "").splitlines():
         if ln.count("|") >= 2:
@@ -149,12 +149,12 @@ def _table_columns(text: str) -> tuple[list[str], list[list[str]]]:
 
 
 def extract_headcount(text: str) -> str:
-    """Tablo 'Kadro/Pozisyon Adedi' sÃ¼tununu toplar; yoksa metinden sayÄ± bulur."""
+    """Tablo 'Kadro/Pozisyon Adedi' sütununu toplar; yoksa metinden sayı bulur."""
     header, rows = _table_columns(text)
     if header:
         count_cols = [
             i for i, h in enumerate(header)
-            if re.search(r"(kadro|pozisyon|personel)\s*adedi|alÄ±nacak.*(kiÅŸi|personel)|kontenjan", fold_tr(h))
+            if re.search(r"(kadro|pozisyon|personel)\s*adedi|alınacak.*(kişi|personel)|kontenjan", fold_tr(h))
         ]
         if count_cols:
             total = 0
@@ -170,29 +170,29 @@ def extract_headcount(text: str) -> str:
                                 values.append(v)
             if values:
                 if len(values) == 1:
-                    return f"{total} kiÅŸi"
-                return f"{total} kiÅŸi ({len(values)} kadro/pozisyon)"
-        # Tabloda 'toplam' satÄ±rÄ±
+                    return f"{total} kişi"
+                return f"{total} kişi ({len(values)} kadro/pozisyon)"
+        # Tabloda 'toplam' satırı
         for row in rows:
             joined = fold_tr(" ".join(row))
             if "toplam" in joined:
                 nums = [int(x) for x in re.findall(r"\b(\d{1,4})\b", joined) if 1 <= int(x) <= 500]
                 if nums:
-                    return f"{nums[-1]} kiÅŸi"
+                    return f"{nums[-1]} kişi"
 
-    # Kariyer KapÄ±sÄ± / ResmÃ® Gazete: "Ä°STANBUL kontenjan: 2" satÄ±rlarÄ±
+    # Kariyer Kapısı / Resmî Gazete: "İSTANBUL kontenjan: 2" satırları
     kont = re.findall(r"\bkontenjan\s*[:.\-]?\s*(\d{1,4})\b", tr_lower(text or ""))
     kont_vals = [int(x) for x in kont if 1 <= int(x) <= 500]
     if kont_vals:
         total = sum(kont_vals)
-        return f"{total} kiÅŸi" if len(kont_vals) == 1 else f"{total} kiÅŸi ({len(kont_vals)} kontenjan)"
+        return f"{total} kişi" if len(kont_vals) == 1 else f"{total} kişi ({len(kont_vals)} kontenjan)"
 
     t = tr_lower(text or "")
     patterns = [
-        r"(\d{1,4})\s*(?:kiÅŸi|personel|kadro|pozisyon|memur|iÅŸÃ§i|sÃ¶zleÅŸmeli)",
+        r"(\d{1,4})\s*(?:kişi|personel|kadro|pozisyon|memur|işçi|sözleşmeli)",
         r"(?:kadro|pozisyon)\s*adedi[:\\s\\-]*(\\d{1,4})",
         r"(\d{1,4})\s*adet(?:\s+(?:kadro|pozisyon|personel))?",
-        r"toplam[^\d]{0,25}(\d{1,4})\s*(?:kiÅŸi|personel|kadro|pozisyon)?",
+        r"toplam[^\d]{0,25}(\d{1,4})\s*(?:kişi|personel|kadro|pozisyon)?",
     ]
     nums: list[int] = []
     for pat in patterns:
@@ -207,18 +207,18 @@ def extract_headcount(text: str) -> str:
     if not nums:
         return "Belirtilmedi"
     if len(nums) == 1:
-        return f"{nums[0]} kiÅŸi"
+        return f"{nums[0]} kişi"
     return "Tabloda: " + ", ".join(str(n) for n in nums[:5])
 
 
 def extract_profession(title: str, description: str) -> str:
-    """Meslek / hizmet adlarÄ±nÄ± (ÅŸofÃ¶r, teknisyen, itfaiye eri...) Ã§Ä±karÄ±r."""
+    """Meslek / hizmet adlarını (şoför, teknisyen, itfaiye eri...) çıkarır."""
     hay = tr_lower((title or "") + "\n" + (description or "")[:12000])
     found: list[str] = []
     for prof in SPECIFIC_PROFESSIONS:
         key = tr_lower(prof)
-        if re.search(r"(?<![a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼])" + re.escape(key) + r"(?![a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼])", hay):
-            # 'gÃ¼venlik gÃ¶revlisi' zaten 'koruma ve gÃ¼venlik gÃ¶revlisi' iÃ§inde var
+        if re.search(r"(?<![a-zçğıöşü])" + re.escape(key) + r"(?![a-zçğıöşü])", hay):
+            # 'güvenlik görevlisi' zaten 'koruma ve güvenlik görevlisi' içinde var
             if any(key in tr_lower(x) for x in found):
                 continue
             found.append(tr_title(prof))
@@ -247,11 +247,11 @@ def _shorten(text: str, max_len: int = 90) -> str:
 
 
 def extract_conditions(text: str, max_items: int = 3, max_len: int = 90) -> list[str]:
-    """Ã–zel ÅŸartlarÄ± birkaÃ§ kÄ±sa madde hÃ¢linde Ã§Ä±karÄ±r."""
+    """Özel şartları birkaç kısa madde hâlinde çıkarır."""
     raw = (text or "").replace("\r", "")
     parts: list[str] = []
     for line in raw.splitlines():
-        # tablo satÄ±rÄ±ysa 'NiteliÄŸi' hÃ¼cresini parÃ§ala, diÄŸer hÃ¼creleri atla
+        # tablo satırıysa 'Niteliği' hücresini parçala, diğer hücreleri atla
         if line.count("|") >= 2:
             cells = [normalize_text(c) for c in line.split("|")]
             for c in cells:
@@ -259,7 +259,7 @@ def extract_conditions(text: str, max_items: int = 3, max_len: int = 90) -> list
                     parts.extend(re.split(r"(?<=,)\s*(?=-)|;", c))
             continue
         parts.extend(re.split(
-            r"\n+|â€¢|â–ª|;|(?<=\s)(?=-\s*[A-ZÃ‡ÄÄ°Ã–ÅÃœ])|(?<=\s)(?=[a-Ã§]\)\s)|(?<=[.;])\s+(?=[a-Ã§]\))",
+            r"\n+|•|▪|;|(?<=\s)(?=-\s*[A-ZÇĞİÖŞÜ])|(?<=\s)(?=[a-ç]\)\s)|(?<=[.;])\s+(?=[a-ç]\))",
             line,
         ))
 
@@ -276,9 +276,9 @@ def extract_conditions(text: str, max_items: int = 3, max_len: int = 90) -> list
             continue
         if not any(k in low for k in CONCRETE_TOKENS):
             continue
-        p = re.sub(r"^[\-\*\-â€“â€¢]+\s*", "", p)
+        p = re.sub(r"^[\-\*\-–•]+\s*", "", p)
         p = re.sub(r"^\d+[\.\)]\s*", "", p)
-        p = re.sub(r"^[a-Ã§]\)\s*", "", p)
+        p = re.sub(r"^[a-ç]\)\s*", "", p)
         item = _shorten(p, max_len)
         if len(item) < 10:
             continue
@@ -292,31 +292,31 @@ def extract_conditions(text: str, max_items: int = 3, max_len: int = 90) -> list
 
 
 def extract_display_city(title: str, description: str, cities: list[str] | None, current: str) -> str:
-    """Filtre ÅŸehri yoksa metindeki il adÄ±nÄ± gÃ¶sterim iÃ§in Ã§Ä±karÄ±r (filtreyi deÄŸiÅŸtirmez)."""
+    """Filtre şehri yoksa metindeki il adını gösterim için çıkarır (filtreyi değiştirmez)."""
     if current:
         return current
     hay = " ".join([title or "", (description or "")[:4000]])
     found = detect_city(hay, cities or [])
     if found:
         return found
-    m = re.search(r"\b([A-ZÃ‡ÄÄ°Ã–ÅÃœ][a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼]{2,15})\s+ili\b", hay)
+    m = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,15})\s+ili\b", hay)
     if m:
         return m.group(1) + " (il)"
-    m = re.search(r"\b([A-ZÃ‡ÄÄ°Ã–ÅÃœ][a-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼]{2,15})\s+il[Ä±i]\s+", hay)
+    m = re.search(r"\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,15})\s+il[ıi]\s+", hay)
     if m:
         return m.group(1) + " (il)"
     m = re.search(
-        r"^\s*([A-ZÃ‡ÄÄ°Ã–ÅÃœ][A-ZÃ‡ÄÄ°Ã–ÅÃœa-zÃ§ÄŸÄ±Ã¶ÅŸÃ¼\s\-]{2,28}?)\s+(?:bÃ¼yÃ¼kÅŸehir\s+)?belediye",
+        r"^\s*([A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜa-zçğıöşü\s\-]{2,28}?)\s+(?:büyükşehir\s+)?belediye",
         title or "",
         re.I,
     )
     if m:
-        return tr_title(m.group(1).replace(" Ä°LÄ°", "").strip()) + " (il)"
+        return tr_title(m.group(1).replace(" İLİ", "").strip()) + " (il)"
     return "Belirtilmedi"
 
 
 MONTH_NAMES_TR = (
-    "Ocak|Åubat|Mart|Nisan|MayÄ±s|Haziran|Temmuz|AÄŸustos|EylÃ¼l|Ekim|KasÄ±m|AralÄ±k"
+    "Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık"
 )
 
 
@@ -330,7 +330,7 @@ def _deadline_from_text(text: str) -> str:
 
 
 def build_card(post: dict[str, Any], cities: list[str] | None = None) -> dict[str, Any]:
-    """Telegram kartÄ± iÃ§in gerekli kÄ±sa alanlarÄ± Ã¼retir."""
+    """Telegram kartı için gerekli kısa alanları üretir."""
     title = post.get("title") or ""
     org = post.get("organization") or ""
     desc = post.get("description") or ""
