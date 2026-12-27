@@ -55,30 +55,30 @@ def normalize_text(value: str) -> str:
 def fold_tr(value: str) -> str:
     # simple casefold for Turkish matching
     table = str.maketrans({
-        "Ä°": "i",
+        "İ": "i",
         "I": "i",
-        "Ä±": "i",
-        "Å": "s",
-        "ÅŸ": "s",
-        "Ä": "g",
-        "ÄŸ": "g",
-        "Ãœ": "u",
-        "Ã¼": "u",
-        "Ã–": "o",
-        "Ã¶": "o",
-        "Ã‡": "c",
-        "Ã§": "c",
+        "ı": "i",
+        "Ş": "s",
+        "ş": "s",
+        "Ğ": "g",
+        "ğ": "g",
+        "Ü": "u",
+        "ü": "u",
+        "Ö": "o",
+        "ö": "o",
+        "Ç": "c",
+        "ç": "c",
     })
     return normalize_text(value).translate(table).casefold()
 
 
 def tr_lower(value: str) -> str:
-    """TÃ¼rkÃ§e harflere duyarlÄ± kÃ¼Ã§Ã¼k harfe Ã§evirme (I -> Ä±, Ä° -> i)."""
-    return (value or "").replace("I", "Ä±").replace("Ä°", "i").lower()
+    """Türkçe harflere duyarlı küçük harfe çevirme (I -> ı, İ -> i)."""
+    return (value or "").replace("I", "ı").replace("İ", "i").lower()
 
 
 def tr_title(value: str) -> str:
-    """TÃ¼rkÃ§e baÅŸlÄ±k biÃ§imi (BÃœYÃœK HARF -> BaÅŸlÄ±k HÃ¢li)."""
+    """Türkçe başlık biçimi (BÜYÜK HARF -> Başlık Hâli)."""
     words = normalize_text(value).split()
     out: list[str] = []
     for w in words:
@@ -102,7 +102,7 @@ def parse_float_tr(value: str) -> Optional[float]:
 
 
 def clean_bbcode(value: str) -> str:
-    """Kariyer KapÄ±sÄ± ilanMetni BBCode/HTML karÄ±ÅŸÄ±mÄ±nÄ± okunabilir metne Ã§evirir."""
+    """Kariyer Kapısı ilanMetni BBCode/HTML karışımını okunabilir metne çevirir."""
     if not value:
         return ""
     t = value.replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n")
@@ -118,17 +118,17 @@ def has_p94(text: str) -> bool:
 
 
 def extract_p94_scores(text: str) -> list[float]:
-    """YalnÄ±zca P94 ile aynÄ± satÄ±rda/table satÄ±rÄ±nda geÃ§en taban/asgari puanlarÄ± Ã§Ä±karÄ±r.
+    """Yalnızca P94 ile aynı satırda/table satırında geçen taban/asgari puanları çıkarır.
 
-    DiÄŸer KPSS puan tÃ¼rlerine (P3, P93 vb.) ait puanlarÄ± P94 sanÄ±p dÄ±ÅŸlamamak iÃ§in
-    eÅŸleÅŸme P94 etiketine baÄŸlÄ± tutulur.
+    Diğer KPSS puan türlerine (P3, P93 vb.) ait puanları P94 sanıp dışlamamak için
+    eşleşme P94 etiketine bağlı tutulur.
     """
     t = fold_tr(text or "")
     if not has_p94(t):
         return []
     lines = [ln for ln in t.splitlines() if ln.strip()]
     if len(lines) <= 1:
-        # tek satÄ±ra sÄ±kÄ±ÅŸtÄ±rÄ±lmÄ±ÅŸ metin: P94'ten sonraki ilk makul puana bak
+        # tek satıra sıkıştırılmış metin: P94'ten sonraki ilk makul puana bak
         lines = re.split(r"(?<=p94)|(?=p94)", t)
 
     scores: list[float] = []
@@ -141,7 +141,7 @@ def extract_p94_scores(text: str) -> list[float]:
     for idx, line in enumerate(lines):
         if not re.search(r"p\s*94", line):
             continue
-        # AynÄ± satÄ±r yeterli deÄŸilse hemen sonraki 1-2 satÄ±ra bak (PDF tablo kÄ±rÄ±lÄ±mÄ±)
+        # Aynı satır yeterli değilse hemen sonraki 1-2 satıra bak (PDF tablo kırılımı)
         window = [line]
         if len(line) < 35 and idx + 1 < len(lines):
             window.append(line + " " + lines[idx + 1])
@@ -154,8 +154,8 @@ def extract_p94_scores(text: str) -> list[float]:
                     val = parse_float_tr(raw)
                     if val is None or not (40 <= val <= 100):
                         continue
-                    # yÄ±l/kanun maddesi/yaÅŸ gibi yanlÄ±ÅŸ eÅŸleÅŸmeleri ele
-                    if any(tok in seg[max(0, m.start() - 12):m.start()] for tok in ("yÄ±l", "kanun", "madde", "tarih")):
+                    # yıl/kanun maddesi/yaş gibi yanlış eşleşmeleri ele
+                    if any(tok in seg[max(0, m.start() - 12):m.start()] for tok in ("yıl", "kanun", "madde", "tarih")):
                         continue
                     if round(val) == val and int(val) < 50 and "." not in raw and "," not in raw:
                         continue
@@ -172,7 +172,7 @@ def extract_p94_info(text: str) -> tuple[Optional[str], Optional[float]]:
 
 
 def request_with_retry(session: Any, method: str, url: str, retries: int = 3, **kwargs: Any) -> Any:
-    """Yurt dÄ±ÅŸÄ± IP kÄ±sÄ±tlarÄ± / geÃ§ici timeout iÃ§in tekrar denemeli istek."""
+    """Yurt dışı IP kısıtları / geçici timeout için tekrar denemeli istek."""
     import time
 
     kwargs.setdefault("timeout", (15, 45))
@@ -184,24 +184,24 @@ def request_with_retry(session: Any, method: str, url: str, retries: int = 3, **
             last_exc = e
             if attempt + 1 < retries:
                 time.sleep(1.5 * (attempt + 1))
-    raise last_exc if last_exc else RuntimeError("Ä°stek baÅŸarÄ±sÄ±z")
+    raise last_exc if last_exc else RuntimeError("İstek başarısız")
 
 
 def summarize_requirements(text: str, cities: list[str] | None = None, max_bullets: int = 10) -> list[str]:
-    """Ä°lan detay metninden Ã¶zel ÅŸart / KPSS / eÄŸitim / kontenjan / baÅŸvuru Ã¶zeti Ã§Ä±karÄ±r."""
+    """İlan detay metninden özel şart / KPSS / eğitim / kontenjan / başvuru özeti çıkarır."""
     t = clean_bbcode(text)
     if not t:
         return []
-    # paragraf/cÃ¼mle parÃ§alarÄ±na bÃ¶l
-    rough = re.split(r"\n+|(?<=[.!?])\s+(?=[A-ZÃ‡ÄÄ°Ã–ÅÃœ0-9])|â€¢|â–ª|\u2022", t)
+    # paragraf/cümle parçalarına böl
+    rough = re.split(r"\n+|(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ0-9])|•|▪|\u2022", t)
     parts = [normalize_text(p) for p in rough if len(normalize_text(p)) >= 12]
 
     groups: list[tuple[str, tuple[str, ...]]] = [
-        ("KPSS", ("kpss", "p94", "taban puan", "asgari puan", "puan tÃ¼rÃ¼", "puanÄ±")),
-        ("EÄŸitim", ("Ã¶ÄŸrenim", "mezun", "ortaÃ¶ÄŸretim", "lise", "bÃ¶lÃ¼m", "fakÃ¼lte", "meslek yÃ¼ksekokulu", "diploma")),
-        ("Åart", ("Ã¶zel ÅŸart", "deneyim", "tecrÃ¼be", "yaÅŸ", "ehliyet", "sertifika", "belge", "askerlik", "kadÄ±n", "erkek", "engelli")),
-        ("Kadro", ("kontenjan", "kadro", "pozisyon", "unvan", "alÄ±m", "istihdam")),
-        ("BaÅŸvuru", ("baÅŸvuru", "e-devlet", "son baÅŸvuru", "ilk defa")),
+        ("KPSS", ("kpss", "p94", "taban puan", "asgari puan", "puan türü", "puanı")),
+        ("Eğitim", ("öğrenim", "mezun", "ortaöğretim", "lise", "bölüm", "fakülte", "meslek yüksekokulu", "diploma")),
+        ("Şart", ("özel şart", "deneyim", "tecrübe", "yaş", "ehliyet", "sertifika", "belge", "askerlik", "kadın", "erkek", "engelli")),
+        ("Kadro", ("kontenjan", "kadro", "pozisyon", "unvan", "alım", "istihdam")),
+        ("Başvuru", ("başvuru", "e-devlet", "son başvuru", "ilk defa")),
     ]
 
     picked: list[str] = []
@@ -209,7 +209,7 @@ def summarize_requirements(text: str, cities: list[str] | None = None, max_bulle
         for p in parts:
             fp = fold_tr(p)
             if any(fold_tr(k) in fp for k in kws):
-                # sadece Ã¶zetlenebilir anlamlÄ± satÄ±rlar
+                # sadece özetlenebilir anlamlı satırlar
                 if len(p) > 420:
                     p = p[:417].rsplit(" ", 1)[0] + "..."
                 item = f"{label}: {p}"
@@ -220,7 +220,7 @@ def summarize_requirements(text: str, cities: list[str] | None = None, max_bulle
     if cities:
         found = [c for c in cities if fold_tr(c) in fold_tr(t)]
         if found:
-            loc = "Åehir(ler): " + ", ".join(dict.fromkeys(found))
+            loc = "Şehir(ler): " + ", ".join(dict.fromkeys(found))
             if loc not in picked:
                 picked.insert(0, loc)
 
@@ -244,7 +244,7 @@ def detect_city(text: str, cities: list[str]) -> str:
 
 
 def extract_docx_text(content: bytes) -> str:
-    """DOCX paragraf ve tablolarÄ±nÄ± satÄ±r/sÃ¼tun dÃ¼zeniyle Ã§Ä±karÄ±r (ek baÄŸÄ±mlÄ±lÄ±k yok)."""
+    """DOCX paragraf ve tablolarını satır/sütun düzeniyle çıkarır (ek bağımlılık yok)."""
     import io
     import xml.etree.ElementTree as ET
     import zipfile
@@ -294,7 +294,7 @@ def extract_pdf_text(content: bytes, max_pages: int = 15) -> str:
 
 
 def extract_attachment_text(content: bytes, url: str) -> str:
-    """URL uzantÄ±sÄ±na gÃ¶re DOCX/PDF ek metnini Ã§Ä±karÄ±r."""
+    """URL uzantısına göre DOCX/PDF ek metnini çıkarır."""
     low = (url or "").lower()
     if low.endswith(".docx") or ".docx?" in low:
         return extract_docx_text(content)
@@ -306,11 +306,11 @@ def extract_attachment_text(content: bytes, url: str) -> str:
 def detect_employment_type(text: str) -> str:
     ft = fold_tr(text)
     if re.search(r"4\s*/\s*b", ft):
-        return "4/B SÃ¶zleÅŸmeli"
+        return "4/B Sözleşmeli"
     if "sozlesmeli" in ft:
-        return "SÃ¶zleÅŸmeli"
+        return "Sözleşmeli"
     if "surekli isci" in ft or "isci alimi" in ft or "isci alim" in ft:
-        return "SÃ¼rekli Ä°ÅŸÃ§i"
+        return "Sürekli İşçi"
     if "memur" in ft or "itfaiye eri" in ft or "zabita" in ft:
         return "Memur (Kadrolu)"
     if "kadrolu" in ft:
