@@ -11,38 +11,24 @@
     "8336dc0ebd37ff0419ad77ed",
     "b1e61b1249e03ae5d85a1fd4"
   ],
-  "last_run": "2026-12-27T06:41:45Z",
+  "last_run": "2026-12-27T07:09:04Z",
   "last_sent_count": 0,
   "last_stats": {
-    "run_at": "2026-12-27T06:41:45Z",
-    "total_found": 0,
-    "matched": 0,
-    "new": 0,
+    "run_at": "2026-12-27T07:09:04Z",
+    "total_found": 199,
+    "matched": 5,
+    "new": 1,
     "deferred": 0,
     "per_source": {
-      "kariyerkapisi": 0,
+      "kariyerkapisi": 40,
       "ilan.gov.tr": 0,
-      "kamuilan.sbb.gov.tr": 0,
-      "iskur.gov.tr": 0,
-      "resmigazete.gov.tr": 0,
-      "yerelyonetimler.csb.gov.tr": 0
+      "kamuilan.sbb.gov.tr": 120,
+      "iskur.gov.tr": 5,
+      "resmigazete.gov.tr": 4,
+      "yerelyonetimler.csb.gov.tr": 30
     }
   },
   "last_errors": [
-    "[kariyerkapisi] beklenmeyen hata: ValueError: string keys in translate table must be of length 1",
-    "[ilan.gov.tr] ilan.gov.tr: içerik JavaScript ile yükleniyor; statik taramada ilan ayrıştırılamadı (SPA).",
-    "[kamuilan.sbb.gov.tr] beklenmeyen hata: ValueError: string keys in translate table must be of length 1",
-    "[iskur.gov.tr] iskur.gov.tr erişim hatası (https://www.iskur.gov.tr/ilanlar/kamu-memur-alim-ilanlari/): ValueError",
-    "[iskur.gov.tr] iskur.gov.tr erişim hatası (https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx): ValueError",
-    "[iskur.gov.tr] iskur.gov.tr: bu ortamdan erişim/ayrıştırma sınırlı (timeout veya dinamik sayfa).",
-    "[resmigazete.gov.tr] resmigazete.gov.tr erişim hatası (https://www.resmigazete.gov.tr): ValueError",
-    "[resmigazete.gov.tr] resmigazete.gov.tr erişim hatası (https://www.resmigazete.gov.tr/ilanlar): ValueError",
-    "[resmigazete.gov.tr] resmigazete.gov.tr erişim hatası (https://www.resmigazete.gov.tr/ilanlar?ilanTip=personel): ValueError",
-    "[resmigazete.gov.tr] resmigazete.gov.tr erişim hatası (https://www.resmigazete.gov.tr/): ValueError",
-    "[resmigazete.gov.tr] resmigazete.gov.tr: ilan sayfası ayrıştırılamadı (yapı farklı olabilir).",
-    "[yerelyonetimler.csb.gov.tr] eriÅŸim hatasÄ± (https://yerelyonetimler.csb.gov.tr/duyurular/1): ValueError",
-    "[yerelyonetimler.csb.gov.tr] eriÅŸim hatasÄ± (https://yerelyonetimler.csb.gov.tr/duyurular/2): ValueError",
-    "[yerelyonetimler.csb.gov.tr] eriÅŸim hatasÄ± (https://yerelyonetimler.csb.gov.tr/duyurular/3): ValueError",
-    "[yerelyonetimler.csb.gov.tr] eriÅŸim hatasÄ± (https://yerelyonetimler.csb.gov.tr/): ValueError"
+    "[ilan.gov.tr] ilan.gov.tr: içerik JavaScript ile yükleniyor; statik taramada ilan ayrıştırılamadı (SPA)."
   ]
 }
