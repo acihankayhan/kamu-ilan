@@ -1,4 +1,4 @@
-# MAIN_V20261227_MODE_ASCII_OK
+# MAIN_V20261227_CARD_MODE_ASCII_OK
 from __future__ import annotations
 
 import json
@@ -13,7 +13,7 @@ import requests
 from sources.common import JobPosting, contains_any, detect_city, extract_p94_info, fold_tr, now_iso, summarize_requirements
 from sources.details import build_card
 from sources import kariyerkapisi, ilan_gov_tr, kamuilan, iskur, resmigazete, yerelyonetimler
-from notify_telegram import build_card_messages, format_deadline_reminder, send_message
+from notify_telegram import build_card_messages, format_deadline_reminder_messages, send_message
 
 # Emoji/T rk e karakterlerin her ortamda (Windows konsolu dahil) sorunsuz yaz lmas
 for _stream in (sys.stdout, sys.stderr):
@@ -347,10 +347,9 @@ def main() -> int:
 
     # Her ilan i in k sa Telegram kart  + aktif eski ilanlar n son g n listesi
     if run_mode == "reminder":
-        messages = [
-            m for m in build_card_messages([], errors, stats, cities, active_old_posts)
-            if m != "Bug\u00fcn kriterlere uyan yeni ilan yok."
-        ]
+        messages = format_deadline_reminder_messages(active_old_posts, cities)
+        if errors:
+            messages.append("\u26a0\ufe0f Baz\u0131 kaynaklara \u015fu an ula\u015f\u0131lamad\u0131. Detay: Actions logu.")
     else:
         messages = build_card_messages(new_posts, errors, stats, cities, active_old_posts)
 
