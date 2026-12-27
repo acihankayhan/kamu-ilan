@@ -1,7 +1,7 @@
 {
   "schedule": {
     "timezone": "Europe/Istanbul",
-    "time": "11:00"
+    "time": "12:00"
   },
   "notification": {
     "provider": "telegram",
@@ -12,40 +12,40 @@
       "Konya",
       "Ankara",
       "Karaman",
-      "Eskişehir",
+      "Eski\u015fehir",
       "Isparta",
-      "Kırıkkale",
-      "Kırşehir",
+      "K\u0131r\u0131kkale",
+      "K\u0131r\u015fehir",
       "Aksaray",
-      "Niğde",
+      "Ni\u011fde",
       "Antalya",
-      "İzmir",
+      "\u0130zmir",
       "Afyon",
       "Kayseri",
       "Burdur"
     ],
     "keywords": [
       "makine teknolojileri",
-      "endüstriyel kalıp",
+      "end\u00fcstriyel kal\u0131p",
       "endustriyel kalip",
       "usta",
       "teknisyen",
-      "şoför",
+      "\u015fof\u00f6r",
       "sofor",
       "destek personeli",
       "destek personel",
       "memur",
-      "sözleşmeli personel",
+      "s\u00f6zle\u015fmeli personel",
       "sozlesmeli personel",
       "makine"
     ],
     "education_keywords": [
       "lise",
-      "ortaöğretim",
+      "orta\u00f6\u011fretim",
       "ortaogretim",
       "mesleki ve teknik",
       "makine teknolojisi",
-      "endüstriyel kalıp",
+      "end\u00fcstriyel kal\u0131p",
       "endustriyel kalip"
     ],
     "kpss": {
@@ -55,7 +55,7 @@
     },
     "employment_types": [
       "kadrolu",
-      "sözleşmeli",
+      "s\u00f6zle\u015fmeli",
       "sozlesmeli",
       "fark etmez"
     ]
@@ -74,7 +74,7 @@
         "https://www.ilan.gov.tr/ilan/kategori/9/kamu-isci-alim-ilanlari",
         "https://www.ilan.gov.tr/ilan/kategori/12/kamu-personel-alim-ilanlari"
       ],
-      "note": "ilan.gov.tr SPA'dır; statik ayrıştırma sınırlı olabilir. Kullanıcı linkleri eklendi."
+      "note": "ilan.gov.tr SPA'd\u0131r; statik ayr\u0131\u015ft\u0131rma s\u0131n\u0131rl\u0131 olabilir. Kullan\u0131c\u0131 linkleri eklendi."
     },
     {
       "name": "kamuilan.sbb.gov.tr",
@@ -96,5 +96,7 @@
       "enabled": true,
       "url": "https://yerelyonetimler.csb.gov.tr"
     }
-  ]
+  ],
+  "vps_expiry": "2027-01-25",
+  "vps_reminder_days": 7
 }
