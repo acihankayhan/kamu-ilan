@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import re
 from dataclasses import dataclass, asdict
 from datetime import datetime
@@ -71,6 +72,23 @@ def fold_tr(value: str) -> str:
     return normalize_text(value).translate(table).casefold()
 
 
+def tr_lower(value: str) -> str:
+    """Türkçe harflere duyarlı küçük harfe çevirme (I -> ı, İ -> i)."""
+    return (value or "").replace("I", "ı").replace("İ", "i").lower()
+
+
+def tr_title(value: str) -> str:
+    """Türkçe başlık biçimi (BÜYÜK HARF -> Başlık Hâli)."""
+    words = normalize_text(value).split()
+    out: list[str] = []
+    for w in words:
+        low = tr_lower(w)
+        if not low:
+            continue
+        out.append(low[0].upper() + low[1:])
+    return " ".join(out)
+
+
 def parse_float_tr(value: str) -> Optional[float]:
     if value is None:
         return None
@@ -100,30 +118,49 @@ def has_p94(text: str) -> bool:
 
 
 def extract_p94_scores(text: str) -> list[float]:
-    """P94 ile ilişkili taban/asgari puanları çıkarır (tüm pozisyonlar için)."""
-    t = fold_tr(text)
+    """Yalnızca P94 ile aynı satırda/table satırında geçen taban/asgari puanları çıkarır.
+
+    Diğer KPSS puan türlerine (P3, P93 vb.) ait puanları P94 sanıp dışlamamak için
+    eşleşme P94 etiketine bağlı tutulur.
+    """
+    t = fold_tr(text or "")
     if not has_p94(t):
         return []
+    lines = [ln for ln in t.splitlines() if ln.strip()]
+    if len(lines) <= 1:
+        # tek satıra sıkıştırılmış metin: P94'ten sonraki ilk makul puana bak
+        lines = re.split(r"(?<=p94)|(?=p94)", t)
 
     scores: list[float] = []
-    # P94 -> sayı veya sayı -> P94, makul puan aralığı ve ondalıklı değerleri önceliklendir
+    num = r"(\d{2,3}[\.,]\d{1,6}|\d{2,3})"
     patterns = [
-        r"p\s*94[^\d]{0,80}(\d{2,3}[\.,]\d{1,6}|\d{2,3})\b",
-        r"(\d{2,3}[\.,]\d{1,6}|\d{2,3})[^\d]{0,80}p\s*94",
-        r"(?:taban|asgari|en az|minimum)[^\d]{0,50}(\d{2,3}[\.,]\d{1,6})\b",
+        re.compile(r"p\s*94[^\d]{0,60}" + num + r"\b"),
+        re.compile(num + r"[^\d]{0,40}p\s*94"),
+        re.compile(r"p\s*94[^\n|]{0,80}?(?:taban|asgari|puan)[^\d|]{0,25}" + num + r"\b"),
     ]
-    for pat in patterns:
-        for m in re.finditer(pat, t):
-            val = parse_float_tr(m.group(1))
-            if val is None or not (40 <= val <= 100):
-                continue
-            # yıl/yaş/kanun maddesi gibi yanlış eşleşmeleri ele
-            if val in {2024, 2025, 2026, 2027, 657, 5393}:
-                continue
-            if round(val) == val and int(val) < 50 and "." not in m.group(1) and "," not in m.group(1):
-                continue
-            if val not in scores:
-                scores.append(val)
+    for idx, line in enumerate(lines):
+        if not re.search(r"p\s*94", line):
+            continue
+        # Aynı satır yeterli değilse hemen sonraki 1-2 satıra bak (PDF tablo kırılımı)
+        window = [line]
+        if len(line) < 35 and idx + 1 < len(lines):
+            window.append(line + " " + lines[idx + 1])
+            if idx + 2 < len(lines):
+                window.append(line + " " + lines[idx + 1] + " " + lines[idx + 2])
+        for seg in window:
+            for pat in patterns:
+                for m in pat.finditer(seg):
+                    raw = m.group(1)
+                    val = parse_float_tr(raw)
+                    if val is None or not (40 <= val <= 100):
+                        continue
+                    # yıl/kanun maddesi/yaş gibi yanlış eşleşmeleri ele
+                    if any(tok in seg[max(0, m.start() - 12):m.start()] for tok in ("yıl", "kanun", "madde", "tarih")):
+                        continue
+                    if round(val) == val and int(val) < 50 and "." not in raw and "," not in raw:
+                        continue
+                    if val not in scores:
+                        scores.append(val)
     return sorted(scores)
 
 
@@ -206,14 +243,78 @@ def detect_city(text: str, cities: list[str]) -> str:
     return ""
 
 
+def extract_docx_text(content: bytes) -> str:
+    """DOCX paragraf ve tablolarını satır/sütun düzeniyle çıkarır (ek bağımlılık yok)."""
+    import io
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    ns = {"w": W[1:-1]}
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as z:
+            xml_data = z.read("word/document.xml")
+        root = ET.fromstring(xml_data)
+    except Exception:
+        return ""
+    body = root.find(f"{W}body")
+    if body is None:
+        body = root
+
+    def p_text(p: Any) -> str:
+        return normalize_text("".join(t.text or "" for t in p.findall(".//w:t", ns)))
+
+    lines: list[str] = []
+    for child in body:
+        if child.tag == f"{W}p":
+            txt = p_text(child)
+            if txt:
+                lines.append(txt)
+        elif child.tag == f"{W}tbl":
+            for tr in child.findall(f"{W}tr"):
+                cells = []
+                for tc in tr.findall(f"{W}tc"):
+                    cell_parts = [p_text(p) for p in tc.findall(f".//{W}p")]
+                    cell = " ".join(x for x in cell_parts if x)
+                    cells.append(cell)
+                row = " | ".join(cells).strip()
+                if row.replace("|", "").strip():
+                    lines.append(row)
+    return "\n".join(lines)
+
+
+def extract_pdf_text(content: bytes, max_pages: int = 15) -> str:
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(io.BytesIO(content))
+        return "\n".join((p.extract_text() or "") for p in reader.pages[:max_pages])
+    except Exception:
+        return ""
+
+
+def extract_attachment_text(content: bytes, url: str) -> str:
+    """URL uzantısına göre DOCX/PDF ek metnini çıkarır."""
+    low = (url or "").lower()
+    if low.endswith(".docx") or ".docx?" in low:
+        return extract_docx_text(content)
+    if low.endswith(".pdf") or ".pdf?" in low:
+        return extract_pdf_text(content)
+    return ""
+
+
 def detect_employment_type(text: str) -> str:
     ft = fold_tr(text)
-    if "sozlesmeli" in ft or "sözleşmeli" in text.lower():
+    if re.search(r"4\s*/\s*b", ft):
+        return "4/B Sözleşmeli"
+    if "sozlesmeli" in ft:
         return "Sözleşmeli"
+    if "surekli isci" in ft or "isci alimi" in ft or "isci alim" in ft:
+        return "Sürekli İşçi"
+    if "memur" in ft or "itfaiye eri" in ft or "zabita" in ft:
+        return "Memur (Kadrolu)"
     if "kadrolu" in ft:
         return "Kadrolu"
-    if "surekli isci" in ft or "sürekli işçi" in text.lower():
-        return "Sürekli İşçi"
     return ""
 
 
