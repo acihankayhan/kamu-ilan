@@ -1,11 +1,14 @@
+# NOTIFY_V20261227_ASCII_OK
 from __future__ import annotations
 
 import os
+import re
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import requests
 
-from sources.common import request_with_retry
+from sources.common import fold_tr, normalize_text, request_with_retry
 from sources.details import build_card
 
 
@@ -16,9 +19,9 @@ def _get_credentials() -> tuple[str, str]:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN eksik (ortam değişkeni / GitHub Secret).")
+        raise RuntimeError("TELEGRAM_BOT_TOKEN eksik (ortam de\u011fi\u015fkeni / GitHub Secret).")
     if not chat_id:
-        raise RuntimeError("TELEGRAM_CHAT_ID eksik (ortam değişkeni / GitHub Secret).")
+        raise RuntimeError("TELEGRAM_CHAT_ID eksik (ortam de\u011fi\u015fkeni / GitHub Secret).")
     return token, chat_id
 
 
@@ -62,32 +65,124 @@ def send_message(text: str, disable_preview: bool = True) -> list[dict[str, Any]
             },
         )
         if not resp.ok:
-            raise RuntimeError(f"Telegram API hatası: HTTP {resp.status_code} - {resp.text[:300]}")
+            raise RuntimeError(f"Telegram API hatas\u0131: HTTP {resp.status_code} - {resp.text[:300]}")
         data = resp.json()
         if not data.get("ok"):
-            raise RuntimeError(f"Telegram API hatası: {data}")
+            raise RuntimeError(f"Telegram API hatas\u0131: {data}")
         results.append(data)
     return results
 
 
+MONTHS_TR = {
+    "ocak": 1, "subat": 2, "mart": 3, "nisan": 4, "mayis": 5, "haziran": 6,
+    "temmuz": 7, "agustos": 8, "eylul": 9, "ekim": 10, "kasim": 11, "aralik": 12,
+}
+
+
+def _today_tr() -> date:
+    return datetime.now(timezone(timedelta(hours=3))).date()
+
+
+def _deadline_date(text: str, today: date) -> date | None:
+    """Son ba vuru metninden biti  tarihini   kar r (ayl k aral kta son tarih)."""
+    t = fold_tr(text or "")
+    iso = re.findall(r"(\d{4})-(\d{2})-(\d{2})", t)
+    if iso:
+        y, m, d = (int(x) for x in iso[-1])
+        try:
+            return date(y, m, d)
+        except ValueError:
+            pass
+    dmy = re.findall(r"\b(\d{1,2})[./](\d{1,2})[./](\d{2,4})\b", t)
+    if dmy:
+        d, m, y = (int(x) for x in dmy[-1])
+        if y < 100:
+            y += 2000
+        try:
+            return date(y, m, d)
+        except ValueError:
+            pass
+    dm = re.findall(r"\b(\d{1,2})\s+([a-z\u00e7\u011f\u0131\u00f6\u015f\u00fc]+)", t)
+    found = [(int(d), MONTHS_TR[mon]) for d, mon in dm
+             if mon in MONTHS_TR and 1 <= int(d) <= 31]
+    if found:
+        d, m = found[-1]
+        for y in (today.year, today.year + 1):
+            try:
+                dt = date(y, m, d)
+            except ValueError:
+                continue
+            if dt >= today - timedelta(days=1):
+                return dt
+    return None
+
+
+def days_left(deadline: str, today: date | None = None) -> int | None:
+    """Son ba vuruya kalan g n say s  (tarih yoksa None)."""
+    today = today or _today_tr()
+    dt = _deadline_date(deadline, today)
+    return (dt - today).days if dt else None
+
+
+def _remaining_label(deadline: str, today: date | None = None) -> str:
+    left = days_left(deadline, today)
+    if left is None:
+        return ""
+    if left < 0:
+        return ""
+    if left == 0:
+        return "Bug\u00fcn bitiyor"
+    if left == 1:
+        return "Son 1 g\u00fcn kald\u0131"
+    return f"{left} g\u00fcn kald\u0131"
+
+
+def format_deadline_reminder(
+    active_old_posts: list[dict[str, Any]],
+    cities: list[str] | None = None,
+    today: date | None = None,
+) -> str:
+    """Daha  nce bildirilmi  ama s resi devam eden ilanlar n g n say s  listesi."""
+    today = today or _today_tr()
+    rows: list[tuple[int, str]] = []
+    for p in active_old_posts:
+        c = build_card(p, cities)
+        label = _remaining_label(c["son_basvuru"], today)
+        if not label:
+            continue
+        left = days_left(c["son_basvuru"], today) or 0
+        name = c["kurum"]
+        if name == "Belediye / Kamu Kurumu":
+            name = normalize_text((p.get("title") or "")[:55])
+        line = f"\u2022 {name} ({c['sehir']}): {label}"
+        if c["link"]:
+            line += f" \u2014 {c['link']}"
+        rows.append((left, line))
+    if not rows:
+        return ""
+    rows.sort(key=lambda x: x[0])
+    return "\u23f3 Aktif ilanlar\u0131n son g\u00fcnleri:\n" + "\n".join(line for _, line in rows)
+
+
 def format_card(p: dict[str, Any], index: int = 1, cities: list[str] | None = None) -> str:
-    """İlan başına kısa, sade Telegram kartı."""
+    """ lan ba  na k sa, sade Telegram kart ."""
     c = build_card(p, cities)
-    lines = [f"📌 Yeni İlan #{index}" if index else "📌 Yeni İlan", ""]
-    lines.append(f"🏛 Kurum: {c['kurum']}")
-    lines.append(f"👥 Alım: {c['adet']}")
-    lines.append(f"📄 Tür: {c['tur']}")
-    lines.append(f"🛠 Meslek / Hizmet: {c['meslek']}")
-    lines.append(f"📍 Şehir: {c['sehir']}")
+    lines = [f"\U0001f4cc Yeni \u0130lan #{index}" if index else "\U0001f4cc Yeni \u0130lan", ""]
+    lines.append(f"\U0001f3db Kurum: {c['kurum']}")
+    lines.append(f"\U0001f465 Al\u0131m: {c['adet']}")
+    lines.append(f"\U0001f4c4 T\u00fcr: {c['tur']}")
+    lines.append(f"\U0001f6e0 Meslek / Hizmet: {c['meslek']}")
+    lines.append(f"\U0001f4cd \u015eehir: {c['sehir']}")
     if c["sartlar"]:
-        lines.append("✅ Özel şartlar: " + " • ".join(c["sartlar"][:3]))
+        lines.append("\u2705 \u00d6zel \u015fartlar: " + " \u2022 ".join(c["sartlar"][:3]))
     if c["kpss"]:
-        lines.append(f"🎓 {c['kpss']}")
+        lines.append(f"\U0001f393 {c['kpss']}")
     if c["son_basvuru"]:
-        lines.append(f"📅 Son başvuru: {c['son_basvuru']}")
+        label = _remaining_label(c["son_basvuru"])
+        lines.append(f"\U0001f4c5 Son ba\u015fvuru: {c['son_basvuru']}" + (f" ({label})" if label else ""))
     if c["link"]:
         lines.append("")
-        lines.append(f"🔗 Başvuru / Detay: {c['link']}")
+        lines.append(f"\U0001f517 Ba\u015fvuru / Detay: {c['link']}")
     return "\n".join(lines)
 
 
@@ -96,29 +191,34 @@ def build_card_messages(
     errors: list[str],
     stats: dict[str, Any],
     cities: list[str] | None = None,
+    active_old_posts: list[dict[str, Any]] | None = None,
 ) -> list[str]:
-    """Her ilan için ayrı kısa mesaj üretir."""
+    """Her ilan i in ayr  k sa mesaj + aktif eski ilanlar n son g n listesi."""
     messages: list[str] = []
     if new_posts:
         if len(new_posts) > 1:
-            messages.append(f"🔔 {len(new_posts)} yeni kamu ilanı")
+            messages.append(f"\U0001f514 {len(new_posts)} yeni kamu ilan\u0131")
         for i, p in enumerate(new_posts, start=1):
             messages.append(format_card(p, i, cities))
         if stats.get("deferred"):
-            messages.append(f"ℹ️ {stats['deferred']} ilan sonraki çalıştırmaya bırakıldı.")
+            messages.append(f"\u2139\ufe0f {stats['deferred']} ilan sonraki \u00e7al\u0131\u015ft\u0131rmaya b\u0131rak\u0131ld\u0131.")
     else:
-        messages.append("Bugün kriterlere uyan yeni ilan yok.")
+        messages.append("Bug\u00fcn kriterlere uyan yeni ilan yok.")
+
+    reminder = format_deadline_reminder(active_old_posts or [], cities)
+    if reminder:
+        messages.append(reminder)
 
     if errors:
-        messages.append("⚠️ Bazı kaynaklara şu an ulaşılamadı. Detay: Actions logu.")
+        messages.append("\u26a0\ufe0f Baz\u0131 kaynaklara \u015fu an ula\u015f\u0131lamad\u0131. Detay: Actions logu.")
     return messages
 
 
 def format_posting(p: dict[str, Any], index: int) -> str:
-    """Eski tek metin biçimi (uyumluluk için)."""
+    """Eski tek metin bi imi (uyumluluk i in)."""
     return format_card(p, index)
 
 
 def build_summary_message(new_posts: list[dict[str, Any]], errors: list[str], stats: dict[str, Any]) -> str:
-    """Eski arayüz (uyumluluk için)."""
+    """Eski aray z (uyumluluk i in)."""
     return "\n\n".join(build_card_messages(new_posts, errors, stats))
