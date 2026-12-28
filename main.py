@@ -1,4 +1,4 @@
-# MAIN_V20261227_CARD_MODE_ASCII_OK
+# MAIN_V20261229_HOURLY_QUIET_ASCII_OK
 from __future__ import annotations
 
 import json
@@ -350,11 +350,14 @@ def main() -> int:
         messages = format_deadline_reminder_messages(active_old_posts, cities)
         if errors:
             messages.append("\u26a0\ufe0f Baz\u0131 kaynaklara \u015fu an ula\u015f\u0131lamad\u0131. Detay: Actions logu.")
+    elif run_mode == "new":
+        # Saatlik taramada yalnizca yeni ilan varsa mesaj gonder
+        messages = build_card_messages(new_posts, [], stats, cities, []) if new_posts else []
     else:
         messages = build_card_messages(new_posts, errors, stats, cities, active_old_posts)
 
     dry_run = os.environ.get("DRY_RUN", "").lower() in {"1", "true", "yes"}
-    send_ok = False
+    send_ok = len(messages) == 0
     sent_ids: list[str] = []
     if dry_run:
         print("DRY_RUN=1 -> Telegram g\u00f6nderimi atland\u0131.")
