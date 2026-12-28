@@ -1,9 +1,9 @@
-name: Kamu Ilan Son Gunleri (14:00)
+name: Kamu Ilan Son Gunleri (14:30)
 
 on:
   schedule:
-    # 14:00 Europe/Istanbul = 11:00 UTC (TR UTC+3, yil boyu) -> aktif eski ilanlar
-    - cron: "0 11 * * *"
+    # 14:30 Europe/Istanbul = 11:30 UTC (TR UTC+3, yil boyu) -> aktif eski ilanlar
+    - cron: "30 11 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
