@@ -1,9 +1,9 @@
-name: Kamu Ilan Takip (Gunluk)
+name: Kamu Ilan Takip (Saatlik)
 
 on:
   schedule:
-    # 11:00 Europe/Istanbul = 08:00 UTC (TR UTC+3, yil boyu)
-    - cron: "0 8 * * *"
+    # 07:00-23:00 Europe/Istanbul her saat basi (04:00-20:00 UTC) -> yeni ilan varsa hemen bildir
+    - cron: "0 4-20 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -47,6 +47,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PROXY_URL: ${{ secrets.PROXY_URL }}
           DRY_RUN: ${{ github.event.inputs.dry_run == 'true' && '1' || '0' }}
+          RUN_MODE: new
         run: python main.py
 
       - name: Commit state (seen ilanlar)
