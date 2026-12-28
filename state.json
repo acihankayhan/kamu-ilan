@@ -11,24 +11,22 @@
     "8336dc0ebd37ff0419ad77ed",
     "b1e61b1249e03ae5d85a1fd4"
   ],
-  "last_run": "2026-12-28T09:47:52Z",
+  "last_run": "2026-12-28T22:20:33Z",
   "last_sent_count": 0,
   "last_stats": {
-    "run_at": "2026-12-28T09:47:52Z",
-    "total_found": 201,
-    "matched": 4,
-    "new": 0,
+    "run_at": "2026-12-28T22:20:33Z",
+    "total_found": 336,
+    "matched": 5,
+    "new": 1,
     "deferred": 0,
     "per_source": {
-      "kariyerkapisi": 42,
-      "ilan.gov.tr": 0,
+      "kariyerkapisi": 38,
+      "ilan.gov.tr": 140,
       "kamuilan.sbb.gov.tr": 120,
-      "iskur.gov.tr": 5,
+      "iskur.gov.tr": 4,
       "resmigazete.gov.tr": 4,
       "yerelyonetimler.csb.gov.tr": 30
     }
   },
-  "last_errors": [
-    "[ilan.gov.tr] ilan.gov.tr: içerik JavaScript ile yükleniyor; statik taramada ilan ayrıştırılamadı (SPA)."
-  ]
+  "last_errors": []
 }
