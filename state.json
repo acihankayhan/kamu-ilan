@@ -9,12 +9,13 @@
     "965f1c059e97b36720f0ddb2",
     "9bdeeb862cad72e21413b061",
     "8336dc0ebd37ff0419ad77ed",
-    "b1e61b1249e03ae5d85a1fd4"
+    "b1e61b1249e03ae5d85a1fd4",
+    "40916229e203e1e0ed6a9c32"
   ],
-  "last_run": "2026-12-28T22:20:33Z",
-  "last_sent_count": 0,
+  "last_run": "2026-12-28T22:39:38Z",
+  "last_sent_count": 1,
   "last_stats": {
-    "run_at": "2026-12-28T22:20:33Z",
+    "run_at": "2026-12-28T22:39:38Z",
     "total_found": 336,
     "matched": 5,
     "new": 1,
