@@ -12,17 +12,17 @@
     "b1e61b1249e03ae5d85a1fd4",
     "40916229e203e1e0ed6a9c32"
   ],
-  "last_run": "2026-12-29T09:42:46Z",
+  "last_run": "2026-12-30T09:43:49Z",
   "last_sent_count": 0,
   "last_stats": {
-    "run_at": "2026-12-29T09:42:46Z",
-    "total_found": 361,
-    "matched": 5,
+    "run_at": "2026-12-30T09:43:49Z",
+    "total_found": 401,
+    "matched": 4,
     "new": 0,
     "deferred": 0,
     "per_source": {
-      "kariyerkapisi": 40,
-      "ilan.gov.tr": 163,
+      "kariyerkapisi": 38,
+      "ilan.gov.tr": 205,
       "kamuilan.sbb.gov.tr": 120,
       "iskur.gov.tr": 4,
       "resmigazete.gov.tr": 4,
