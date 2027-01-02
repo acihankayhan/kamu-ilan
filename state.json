@@ -16,11 +16,11 @@
     "ff7c25c7e790252a38ff050b",
     "6ff81a9c38e18046bb3423fd"
   ],
-  "last_run": "2027-01-01T09:43:59Z",
+  "last_run": "2027-01-02T09:30:09Z",
   "last_sent_count": 0,
   "last_stats": {
-    "run_at": "2027-01-01T09:43:59Z",
-    "total_found": 590,
+    "run_at": "2027-01-02T09:30:09Z",
+    "total_found": 594,
     "matched": 7,
     "new": 0,
     "deferred": 0,
@@ -29,11 +29,9 @@
       "ilan.gov.tr": 388,
       "kamuilan.sbb.gov.tr": 120,
       "iskur.gov.tr": 4,
-      "resmigazete.gov.tr": 0,
+      "resmigazete.gov.tr": 4,
       "yerelyonetimler.csb.gov.tr": 30
     }
   },
-  "last_errors": [
-    "[resmigazete.gov.tr] resmigazete.gov.tr: ilan sayfası ayrıştırılamadı (yapı farklı olabilir)."
-  ]
+  "last_errors": []
 }
